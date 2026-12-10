@@ -13,7 +13,8 @@ import { isDeviceTrusted } from '@/lib/trustedDevices';
 import CheckoutRecoveryOffer from '@/components/CheckoutRecoveryOffer';
 
 function ScreenRouter() {
-  const { screen, onAuthSuccess, logout } = useApp();
+  const { screen, setScreen, onAuthSuccess, logout } = useApp();
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const { hasAccess, loading: subLoading, openCheckout, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
   const { referralCode } = useReferral(onAuthSuccess.user);
   const { exportCSV, exportPDF, exporting } = useDataExport(onAuthSuccess.user?.id);
@@ -37,8 +38,13 @@ function ScreenRouter() {
     return () => { cancelled = true; };
   }, [onAuthSuccess.user?.id]);
 
-  if (screen === 'landing') return <Landing />;
-  if (screen === 'auth') return <Auth />;
+  if (screen === 'landing') return (
+    <Landing
+      onLogin={() => { setAuthMode('login'); setScreen('auth'); }}
+      onStartTrial={() => { setAuthMode('signup'); setScreen('auth'); }}
+    />
+  );
+  if (screen === 'auth') return <Auth initialMode={authMode} />;
 
   if (mfaState === 'required') {
     return <TwoFactorChallenge onSuccess={() => setMfaState('ok')} onCancel={logout} />;

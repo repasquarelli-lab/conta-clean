@@ -1,3 +1,4 @@
+import { PLAN_PRICES } from '@/lib/subscriptionPresentation';
 import { Shield, CreditCard, Sparkles, BarChart3, Bell, Bot, LogOut, Check, Gift, Share2, AlertTriangle, Download, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -155,7 +156,7 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
                   <Check className="absolute top-2 right-2 w-4 h-4 text-primary" />
                 )}
                 <p className="text-xs font-medium text-muted-foreground">Mensal</p>
-                <p className="text-xl font-bold text-foreground mt-1">R$ 14,90</p>
+                <p className="text-xl font-bold text-foreground mt-1">{PLAN_PRICES.monthly}</p>
                 <p className="text-xs text-muted-foreground">/mês</p>
               </button>
 
@@ -174,7 +175,7 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
                   ECONOMIZE 11%
                 </div>
                 <p className="text-xs font-medium text-muted-foreground">Anual</p>
-                <p className="text-xl font-bold text-foreground mt-1">R$ 159,90</p>
+                <p className="text-xl font-bold text-foreground mt-1">{PLAN_PRICES.annual}</p>
                 <p className="text-xs text-muted-foreground">R$ 13,33/mês</p>
               </button>
             </div>
