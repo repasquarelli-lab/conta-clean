@@ -59,3 +59,31 @@ jobs:
       - name: Verify lockfile unchanged
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: git diff --exit-code -- package.json bun.lock
+
+  edge-typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: '2.9.9'
+      - name: Remove runtime configuration from ephemeral checkout
+        run: rm -f .env .env.local .env.production .env.production.local .env.test .env.test.local
+      - name: Check changed Edge Functions without executing them
+        run: |
+          deno --version
+          deno check --no-config --node-modules-dir=none \
+            supabase/functions/admin-users/index.ts \
+            supabase/functions/ai-copilot-chat/index.ts \
+            supabase/functions/check-subscription/index.ts \
+            supabase/functions/cleanup-expired-data/index.ts \
+            supabase/functions/create-checkout/index.ts \
+            supabase/functions/family-share/index.ts \
+            supabase/functions/market-indices/index.ts \
+            supabase/functions/mfa-backup-codes/index.ts \
+            supabase/functions/monthly-report/index.ts \
+            supabase/functions/ocr-receipt/index.ts \
+            supabase/functions/send-transactional-email/index.ts
