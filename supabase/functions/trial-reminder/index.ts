@@ -1,6 +1,8 @@
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { isServiceRole } from "../_shared/auth.ts";
+import { LITE_PLANS, selectLiteEntitlement, subscriptionContainsLitePrice } from "../_shared/billing-policy.ts";
+import { listBillingSubscriptions, resolveBillingCustomer } from "../_shared/billing-customer.ts";
 
 // Runs once a day (cron). Emails every user whose 3-day trial ends within the next 24h.
 // Window [now-72h, now-48h) on created_at means each user is picked up by exactly one daily run.
@@ -36,18 +38,19 @@ Deno.serve(async (req) => {
         let willBeCharged = false;
         let amount = "R$ 14,90";
         let planLabel = "mensal";
-        const customers = await stripe.customers.list({ email: u.email, limit: 1 });
-        if (customers.data.length > 0) {
-          const subs = await stripe.subscriptions.list({ customer: customers.data[0].id, status: "all", limit: 10 });
-          if (subs.data.some((s) => s.status === "active")) continue; // already paying
-          const trialing = subs.data.find((s) => s.status === "trialing");
-          if (trialing) {
+        const customer = await resolveBillingCustomer(stripe, u);
+        if (customer) {
+          const subscriptions = await listBillingSubscriptions(stripe, customer.id);
+          const entitlement = selectLiteEntitlement(subscriptions, customer.id, now);
+          if (entitlement && !entitlement.trialing) continue;
+          if (entitlement?.trialing) {
             willBeCharged = true;
-            const price = trialing.items.data[0]?.price;
-            if (price?.unit_amount) {
-              amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: (price.currency || "brl").toUpperCase() }).format(price.unit_amount / 100);
-            }
-            if (price?.recurring?.interval === "year") planLabel = "anual";
+            const plan = LITE_PLANS[entitlement.plan];
+            amount = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(plan.amount / 100);
+            planLabel = plan.interval === "year" ? "anual" : "mensal";
+          } else if (subscriptions.some(subscriptionContainsLitePrice)) {
+            // Existing payment or contract issues need reconciliation, not a new trial sales email.
+            continue;
           }
         }
         const { data: prof } = await supabase.from("profiles").select("user_name").eq("id", u.id).maybeSingle();

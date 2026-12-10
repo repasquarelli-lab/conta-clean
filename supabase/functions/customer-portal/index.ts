@@ -1,4 +1,5 @@
-import { getAuthUser, isServiceRole, maskEmail, safeOrigin } from "../_shared/auth.ts";
+import { safeOrigin } from "../_shared/auth.ts";
+import { BillingReconciliationRequired, resolveBillingCustomer } from "../_shared/billing-customer.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
@@ -33,8 +34,14 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    if (customers.data.length === 0) {
+    let customer: Stripe.Customer | null = null;
+    try {
+      customer = await resolveBillingCustomer(stripe, user);
+    } catch (error) {
+      if (!(error instanceof BillingReconciliationRequired)) throw error;
+      // Legacy owners use Stripe's separately authenticated hosted login.
+    }
+    if (!customer) {
       // No Stripe customer yet — return the static portal login link
       return new Response(JSON.stringify({ url: "https://billing.stripe.com/p/login/bJe00jfMa9LJfLM5MK6c000" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -44,7 +51,7 @@ serve(async (req) => {
 
     const origin = safeOrigin(req);
     const portalSession = await stripe.billingPortal.sessions.create({
-      customer: customers.data[0].id,
+      customer: customer.id,
       return_url: `${origin}/`,
     });
 
@@ -53,8 +60,8 @@ serve(async (req) => {
       status: 200,
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return new Response(JSON.stringify({ error: errorMessage }), {
+    console.error("Portal verification failed", { category: error instanceof Error ? error.name : "UnknownError" });
+    return new Response(JSON.stringify({ error: "Não foi possível abrir o portal." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

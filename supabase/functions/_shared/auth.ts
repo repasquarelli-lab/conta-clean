@@ -18,13 +18,12 @@ function bearer(req: Request): string | null {
   return h.slice(7).trim();
 }
 
-/** True if the caller presents the service role key (verified by gateway or exact match). */
+/** Privileged jobs require the exact configured server credential. Never authorize from decoded JWT claims. */
 export function isServiceRole(req: Request): boolean {
   const token = bearer(req);
   if (!token) return false;
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (key && token === key) return true;
-  return parseJwtClaims(token)?.role === "service_role";
+  return !!key && token === key;
 }
 
 /** Verifies a signed-in user session; returns the user or null. */

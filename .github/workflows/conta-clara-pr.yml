@@ -81,6 +81,8 @@ jobs:
             supabase/functions/check-subscription/index.ts \
             supabase/functions/cleanup-expired-data/index.ts \
             supabase/functions/create-checkout/index.ts \
+            supabase/functions/customer-portal/index.ts \
+            supabase/functions/trial-reminder/index.ts \
             supabase/functions/family-share/index.ts \
             supabase/functions/market-indices/index.ts \
             supabase/functions/mfa-backup-codes/index.ts \
