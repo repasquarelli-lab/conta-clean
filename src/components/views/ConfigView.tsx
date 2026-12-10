@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { getAllCategories, getAllIncomeCategories, defaultCategories, defaultIncomeCategories, currency, BudgetGoal, defaultNotificationSettings } from '@/lib/store';
@@ -147,8 +148,8 @@ export default function ConfigView() {
       toast.success('Sua conta foi excluída. Até logo!');
       await supabase.auth.signOut();
       window.location.href = '/';
-    } catch (e: any) {
-      toast.error('Não foi possível excluir a conta: ' + (e.message || 'erro desconhecido'));
+    } catch (e: unknown) {
+      toast.error('Não foi possível excluir a conta: ' + errorMessage(e, 'erro desconhecido'));
     } finally {
       setDeleting(false);
     }

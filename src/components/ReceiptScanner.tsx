@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Camera, Loader2, Sparkles } from 'lucide-react';
@@ -56,17 +57,17 @@ export default function ReceiptScanner({ categories, onExtracted }: Props) {
     try {
       const { blob, mime } = await compress(file);
       const base64 = await fileToBase64(new File([blob], 'receipt.jpg', { type: mime }));
-      const { data, error } = await supabase.functions.invoke('ocr-receipt', {
+      const { data, error } = await supabase.functions.invoke<{ error?: string; result?: Result }>('ocr-receipt', {
         body: { imageBase64: base64, mimeType: mime, categories },
       });
       if (error) throw new Error(error.message);
-      if ((data as any)?.error) throw new Error((data as any).error);
-      const result = (data as any)?.result as Result;
+      if (data?.error) throw new Error(data.error);
+      const result = data?.result;
       if (!result) throw new Error('Resposta inválida');
       onExtracted(result);
       toast.success('Campos preenchidos! Revise antes de salvar.', { id: tid });
-    } catch (e: any) {
-      toast.error(e.message || 'Falha ao analisar', { id: tid });
+    } catch (e: unknown) {
+      toast.error(errorMessage(e, 'Falha ao analisar'), { id: tid });
     } finally {
       setLoading(false);
       if (inputRef.current) inputRef.current.value = '';

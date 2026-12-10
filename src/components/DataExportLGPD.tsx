@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Download, FileJson } from 'lucide-react';
@@ -30,7 +31,7 @@ export default function DataExportLGPD() {
       };
 
       for (const t of TABLES) {
-        const { data, error } = await supabase.from(t as any).select('*');
+        const { data, error } = await supabase.from(t).select('*');
         if (error) {
           payload[t] = { error: error.message };
         } else {
@@ -48,8 +49,8 @@ export default function DataExportLGPD() {
 
       await logAuditEvent('data_exported', { format: 'json' });
       toast.success('Seus dados foram exportados em JSON.');
-    } catch (e: any) {
-      toast.error('Erro ao exportar: ' + (e.message || 'desconhecido'));
+    } catch (e: unknown) {
+      toast.error('Erro ao exportar: ' + errorMessage(e, 'desconhecido'));
     } finally {
       setLoading(false);
     }

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Shield, Trash2, UserPlus, RefreshCw, Crown } from 'lucide-react';
@@ -33,8 +34,8 @@ export default function AdminView() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setUsers(data.users || []);
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao carregar usuários');
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Erro ao carregar usuários'));
     } finally {
       setLoading(false);
     }
@@ -54,8 +55,8 @@ export default function AdminView() {
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast.success(`${email} removido com sucesso`);
       fetchUsers();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Não foi possível concluir a operação'));
     } finally {
       setActionLoading(null);
     }
@@ -72,8 +73,8 @@ export default function AdminView() {
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast.success('Papel atualizado');
       fetchUsers();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Não foi possível concluir a operação'));
     } finally {
       setActionLoading(null);
     }

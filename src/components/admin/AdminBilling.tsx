@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { RefreshCw, CreditCard, Users, TrendingUp, AlertTriangle, ExternalLink } from 'lucide-react';
@@ -47,8 +48,8 @@ export default function AdminBilling() {
       if (error || data?.error) throw new Error(data?.error || error?.message);
       setSubs(data.subscriptions || []);
       setCharges(data.charges || []);
-    } catch (e: any) {
-      toast.error(e.message || 'Erro ao carregar assinaturas');
+    } catch (e: unknown) {
+      toast.error(errorMessage(e, 'Erro ao carregar assinaturas'));
     } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Send, TrendingUp, Target, MessageCircle, RefreshCw, AlertCircle, Bot, User, X, ChevronDown } from 'lucide-react';
@@ -111,9 +112,9 @@ export default function AiTipsWidget() {
           } catch { buffer = line + '\n' + buffer; break; }
         }
       }
-    } catch (e: any) {
-      if (e.name !== 'AbortError') {
-        setError(e.message || 'Erro ao conectar com o Copilot');
+    } catch (e: unknown) {
+      if (!(e instanceof Error && e.name === 'AbortError')) {
+        setError(errorMessage(e, 'Erro ao conectar com o Copilot'));
       }
     } finally {
       setStreaming(false);
@@ -146,7 +147,7 @@ export default function AiTipsWidget() {
       if (!resp.ok) throw new Error('Erro ao calcular score');
       const data = await resp.json();
       setScoreData(data.result);
-    } catch (e: any) { setError(e.message); }
+    } catch (e: unknown) { setError(errorMessage(e, 'Não foi possível concluir a solicitação')); }
     finally { setLoading(false); }
   };
 
@@ -167,7 +168,7 @@ export default function AiTipsWidget() {
       if (!resp.ok) throw new Error('Erro ao gerar dicas');
       const data = await resp.json();
       setTips(data.result || []);
-    } catch (e: any) { setError(e.message); }
+    } catch (e: unknown) { setError(errorMessage(e, 'Não foi possível concluir a solicitação')); }
     finally { setLoading(false); }
   };
 
