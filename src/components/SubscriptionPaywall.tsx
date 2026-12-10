@@ -108,11 +108,11 @@ export default function SubscriptionPaywall({ onCheckout, onPortal, onBack, load
                   <div className="flex-1">
                     <p className="text-sm font-bold text-foreground">
                       {dataRetentionDaysLeft <= 0
-                        ? 'Seus dados estão sendo removidos'
-                        : `Seus dados serão excluídos em ${dataRetentionDaysLeft} dia${dataRetentionDaysLeft !== 1 ? 's' : ''}`}
+                        ? 'Prazo de retenção previsto atingido'
+                        : `Prazo previsto de retenção: ${dataRetentionDaysLeft} dia${dataRetentionDaysLeft !== 1 ? 's' : ''}`}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Assine agora para manter seus dados, ou exporte antes que sejam excluídos.
+                      Consulte as condições de retenção e exporte seus dados disponíveis.
                     </p>
                     {(onExportCSV || onExportPDF) && (
                       <div className="flex gap-2 mt-2">
