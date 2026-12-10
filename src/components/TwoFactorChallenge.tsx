@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { KeyRound, LogIn, Loader2, LifeBuoy } from 'lucide-react';
 import { toast } from 'sonner';
-import { trustDevice } from '@/lib/trustedDevices';
 
 interface Props {
   onSuccess: () => void;
@@ -11,17 +10,13 @@ interface Props {
 
 export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
   const [factorId, setFactorId] = useState<string>('');
-  const [userId, setUserId] = useState<string>('');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [showRecovery, setShowRecovery] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) setUserId(user.id);
       const { data, error } = await supabase.auth.mfa.listFactors();
       if (error) {
         toast.error('Erro ao buscar fatores 2FA');
@@ -48,7 +43,6 @@ export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
         code: code.trim(),
       });
       if (error) throw error;
-      if (remember && userId) trustDevice(userId);
       onSuccess();
     } catch (e: any) {
       toast.error('Código inválido. Tente novamente.');
@@ -101,15 +95,6 @@ export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
               autoComplete="one-time-code"
               className="w-full px-3 py-3 rounded-[14px] border border-border bg-input text-foreground text-2xl tracking-widest text-center outline-none font-mono focus:ring-2 focus:ring-ring transition-all"
             />
-            <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={e => setRemember(e.target.checked)}
-                className="size-4 rounded border-border accent-primary cursor-pointer"
-              />
-              <span className="text-muted-foreground">Confiar neste dispositivo por 30 dias</span>
-            </label>
             <button
               type="submit"
               disabled={busy || code.length < 6}

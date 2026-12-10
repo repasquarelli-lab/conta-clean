@@ -9,34 +9,42 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { useReferral } from '@/hooks/useReferral';
 import { useDataExport } from '@/hooks/useDataExport';
 import { supabase } from '@/integrations/supabase/client';
-import { isDeviceTrusted } from '@/lib/trustedDevices';
+import { assuranceDecision } from '@/lib/assuranceDecision';
 import CheckoutRecoveryOffer from '@/components/CheckoutRecoveryOffer';
 
 function ScreenRouter() {
   const { screen, setScreen, onAuthSuccess, logout } = useApp();
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const { hasAccess, loading: subLoading, openCheckout, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
+  const { hasAccess, loading: subLoading, verificationError, checkSubscription, openCheckout, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
   const { referralCode } = useReferral(onAuthSuccess.user);
   const { exportCSV, exportPDF, exporting } = useDataExport(onAuthSuccess.user?.id);
 
-  const [mfaState, setMfaState] = useState<'checking' | 'required' | 'ok'>('checking');
+  const accountId = onAuthSuccess.user?.id ?? null;
+  const sessionToken = onAuthSuccess.session?.access_token ?? null;
+  const [mfaRetry, setMfaRetry] = useState(0);
+  const [assurance, setAssurance] = useState<{
+    accountId: string | null;
+    sessionToken: string | null;
+    state: 'checking' | 'required' | 'ok' | 'error';
+  }>({ accountId: null, sessionToken: null, state: 'checking' });
+  const mfaState = accountId && assurance.accountId === accountId && assurance.sessionToken === sessionToken
+    ? assurance.state : 'checking';
 
   useEffect(() => {
-    if (!onAuthSuccess.user) { setMfaState('checking'); return; }
+    if (!accountId || !sessionToken) return;
     let cancelled = false;
+    setAssurance({ accountId, sessionToken, state: 'checking' });
     (async () => {
-      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (cancelled) return;
-      if (error) { setMfaState('ok'); return; }
-      if (data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2') {
-        if (isDeviceTrusted(onAuthSuccess.user!.id)) { setMfaState('ok'); return; }
-        setMfaState('required');
-      } else {
-        setMfaState('ok');
+      try {
+        const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (cancelled) return;
+        setAssurance({ accountId, sessionToken, state: error ? 'error' : assuranceDecision(data) });
+      } catch {
+        if (!cancelled) setAssurance({ accountId, sessionToken, state: 'error' });
       }
     })();
     return () => { cancelled = true; };
-  }, [onAuthSuccess.user?.id]);
+  }, [accountId, sessionToken, mfaRetry]);
 
   if (screen === 'landing') return (
     <Landing
@@ -47,7 +55,24 @@ function ScreenRouter() {
   if (screen === 'auth') return <Auth initialMode={authMode} />;
 
   if (mfaState === 'required') {
-    return <TwoFactorChallenge onSuccess={() => setMfaState('ok')} onCancel={logout} />;
+    return <TwoFactorChallenge key={accountId} onSuccess={() => setMfaRetry(value => value + 1)} onCancel={logout} />;
+  }
+
+  if (mfaState === 'error' || (mfaState === 'ok' && verificationError)) {
+    return (
+      <main className="min-h-screen grid place-items-center bg-background p-4">
+        <section className="glass-panel rounded-2xl p-6 max-w-md w-full space-y-4" role="alert">
+          <h1 className="text-xl font-bold">Não foi possível verificar seu acesso</h1>
+          <p className="text-sm text-muted-foreground">Tente novamente. Nenhuma nova assinatura é necessária enquanto a verificação estiver indisponível.</p>
+          <button type="button" className="brand-gradient rounded-xl px-4 py-3 font-bold text-primary-foreground w-full"
+            onClick={() => {
+              if (mfaState === 'error') setMfaRetry(value => value + 1);
+              else void checkSubscription();
+            }}>Tentar novamente</button>
+          <button type="button" className="text-sm underline w-full" onClick={logout}>Sair</button>
+        </section>
+      </main>
+    );
   }
 
   // User is authenticated — check subscription/trial

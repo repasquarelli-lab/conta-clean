@@ -3,57 +3,40 @@ import { supabase } from '@/integrations/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { readCheckoutAttempt, saveCheckoutAttempt, clearCheckoutAttempt, shouldOfferRecovery } from '@/lib/checkoutRecovery';
-
-interface SubscriptionState {
-  subscribed: boolean;
-  trialActive: boolean;
-  trialDaysLeft: number;
-  subscriptionEnd: string | null;
-  dataRetentionDaysLeft: number | null;
-  loading: boolean;
-}
+import { emptySubscription, parseSubscription, subscriptionForAccount, type SubscriptionState } from '@/lib/subscriptionVerification';
 
 export function useSubscription(user: User | null) {
   const [recoveryOffer, setRecoveryOffer] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const returned = useRef(true);
   const checking = useRef(0);
-  const [state, setState] = useState<SubscriptionState>({
-    subscribed: false,
-    trialActive: true,
-    trialDaysLeft: 3,
-    subscriptionEnd: null,
-    dataRetentionDaysLeft: null,
-    loading: true,
-  });
+  const userId = user?.id ?? null;
+  const [snapshot, setState] = useState<SubscriptionState>(() => emptySubscription(null, 'checking'));
+  const state = subscriptionForAccount(snapshot, userId);
 
   const checkSubscription = useCallback(async () => {
-    if (!user) {
-      setState(prev => ({ ...prev, loading: false }));
+    const request = ++checking.current;
+    if (!userId) {
+      setState(emptySubscription(null, 'checking'));
+      setRecoveryOffer(false);
       return;
     }
-
+    setState(prev => prev.accountId === userId && prev.status === 'verified'
+      ? prev : emptySubscription(userId, 'checking'));
     try {
-      const request = ++checking.current;
       const { data, error } = await supabase.functions.invoke('check-subscription');
-      if (error) throw error;
       if (request !== checking.current) return;
-      if (data.subscribed) clearCheckoutAttempt(user.id);
-      setRecoveryOffer(shouldOfferRecovery(readCheckoutAttempt(user.id), data.subscribed, returned.current));
-
-      setState({
-        subscribed: data.subscribed,
-        trialActive: data.trial_active,
-        trialDaysLeft: data.trial_days_left,
-        subscriptionEnd: data.subscription_end,
-        dataRetentionDaysLeft: data.data_retention_days_left ?? null,
-        loading: false,
-      });
-    } catch (err) {
-      console.error('Error checking subscription:', err);
-      setState(prev => ({ ...prev, loading: false }));
+      if (error) throw error;
+      const verified = parseSubscription(data, userId);
+      if (verified.subscribed) clearCheckoutAttempt(userId);
+      setRecoveryOffer(shouldOfferRecovery(readCheckoutAttempt(userId), verified.subscribed, returned.current));
+      setState(verified);
+    } catch {
+      if (request !== checking.current) return;
+      setRecoveryOffer(false);
+      setState(emptySubscription(userId, 'error'));
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     returned.current = true;
@@ -125,7 +108,9 @@ export function useSubscription(user: User | null) {
     }
   }, []);
 
-  const hasAccess = state.subscribed || state.trialActive;
+  const verified = state.status === 'verified';
+  const hasAccess = verified && (state.subscribed || state.trialActive);
 
-  return { ...state, hasAccess, checkSubscription, openCheckout, openPortal, recoveryOffer, dismissRecoveryOffer, checkoutLoading };
+  return { ...state, loading: state.status === 'checking', verificationError: state.status === 'error', hasAccess,
+    checkSubscription, openCheckout, openPortal, recoveryOffer: verified && recoveryOffer, dismissRecoveryOffer, checkoutLoading };
 }
