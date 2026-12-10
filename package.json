@@ -96,6 +96,6 @@
     "vitest": "^3.2.7"
   },
   "overrides": {
-    "tinypool": "2.1.1"
+    "tinypool": "2.2.0"
   }
 }
