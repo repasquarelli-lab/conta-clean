@@ -59,3 +59,55 @@ jobs:
       - name: Verify lockfile unchanged
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: git diff --exit-code -- package.json bun.lock
+
+  resolve-security-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      VITE_SUPABASE_URL: https://example.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-real-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+      - name: Generate reviewed dependency candidate
+        run: |
+          rm -f .env .env.local .env.production .env.production.local .env.test .env.test.local
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          p.dependencies['react-router-dom'] = '7.18.5';
+          p.dependencies.zod = '4.6.6';
+          p.devDependencies.vite = '6.4.4';
+          p.overrides = {...p.overrides, 'cross-spawn': '7.1.1', ws: '8.23.0'};
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\n');
+          NODE
+          bun install --lockfile-only --ignore-scripts
+          echo 'LOCK_PATCH_BEGIN'
+          git diff --no-color --unified=0 -- package.json bun.lock
+          echo 'LOCK_PATCH_END'
+          sha256sum package.json bun.lock
+      - name: Frozen install candidate
+        id: candidate
+        if: ${{ !cancelled() }}
+        run: bun install --frozen-lockfile
+      - name: Audit candidate
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: bun audit --audit-level=high
+      - name: Typecheck candidate
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: bun run tsc --noEmit -p tsconfig.app.json
+      - name: Test candidate
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: bun run test
+      - name: Build candidate
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: bun run build
