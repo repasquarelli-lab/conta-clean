@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { KeyRound, LogIn, Loader2, LifeBuoy } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,23 +14,27 @@ export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => { onCancelRef.current = onCancel; }, [onCancel]);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const { data, error } = await supabase.auth.mfa.listFactors();
-      if (error) {
-        toast.error('Erro ao buscar fatores 2FA');
-        onCancel();
-        return;
+      try {
+        const { data, error } = await supabase.auth.mfa.listFactors();
+        if (cancelled) return;
+        if (error) throw error;
+        const verified = data?.totp?.find(f => f.status === 'verified');
+        if (!verified) throw new Error('No verified TOTP factor');
+        setFactorId(verified.id);
+        setLoading(false);
+      } catch {
+        if (cancelled) return;
+        toast.error('Não foi possível confirmar o fator 2FA. Entre novamente.');
+        onCancelRef.current();
       }
-      const verified = data?.totp?.find(f => f.status === 'verified');
-      if (!verified) {
-        onSuccess();
-        return;
-      }
-      setFactorId(verified.id);
-      setLoading(false);
     })();
+    return () => { cancelled = true; };
   }, []);
 
   async function verify(e: React.FormEvent) {
@@ -44,7 +48,7 @@ export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
       });
       if (error) throw error;
       onSuccess();
-    } catch (e: any) {
+    } catch {
       toast.error('Código inválido. Tente novamente.');
       setCode('');
     } finally {
@@ -133,14 +137,14 @@ function RecoveryInline({ onCancel, onRecovered }: { onCancel: () => void; onRec
     if (!code.trim()) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke('mfa-backup-codes?action=recover', {
+      const { data, error } = await supabase.functions.invoke<{ error?: unknown }>('mfa-backup-codes?action=recover', {
         body: { code: code.trim() },
       });
       if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
+      if (data?.error) throw new Error('Recovery verification failed');
       onRecovered();
-    } catch (e: any) {
-      toast.error('Erro: ' + (e.message || 'código inválido'));
+    } catch {
+      toast.error('Não foi possível validar o código de recuperação. Tente novamente.');
     } finally {
       setBusy(false);
     }

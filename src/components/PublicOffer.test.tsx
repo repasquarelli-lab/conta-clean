@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Landing from './Landing';
 import Auth from './Auth';
 import { PLAN_PRICES, TRIAL_DAYS } from '@/lib/subscriptionPresentation';
@@ -9,7 +9,20 @@ vi.mock('@/contexts/AppContext', () => ({
   useApp: () => ({ setScreen: vi.fn(), onAuthSuccess: {} }),
 }));
 
-afterEach(cleanup);
+// JSDOM has no IntersectionObserver. These tests assert the DOM and CTA
+// callbacks, not animation or viewport rendering (which require a browser).
+beforeEach(() => {
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() { return []; }
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('public subscription presentation', () => {
   it('shows existing trial, both billing cycles and the public demo before registration', () => {
