@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   try {
     // Fetch indices from Yahoo Finance via a public proxy
     const symbols = ['^BVSP', '^IXIC'];
-    const results: Record<string, any> = {};
+    const results: Record<string, { price?: number; high?: number; low?: number; change: number }> = {};
 
     await Promise.all(
       symbols.map(async (symbol) => {
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
                 : 0,
             };
           }
-        } catch {}
+        } catch { /* Independent index feeds may be unavailable. */ }
       })
     );
 

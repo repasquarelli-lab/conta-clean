@@ -82,13 +82,13 @@ Deno.serve(async (req) => {
       const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
       if (!stripeKey) throw new Error("STRIPE_SECRET_KEY missing");
       const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-      const subs: any[] = [];
+      const subs: Stripe.Subscription[] = [];
       for await (const sub of stripe.subscriptions.list({ status: "all", limit: 100, expand: ["data.customer"] })) {
         subs.push(sub);
         if (subs.length >= 500) break;
       }
       const charges = await stripe.charges.list({ limit: 100, expand: ["data.customer"] });
-      const emailOf = (c: any) => (c && typeof c === "object" && !c.deleted ? c.email : null);
+      const emailOf = (c: string | Stripe.Customer | Stripe.DeletedCustomer | null) => (c && typeof c === "object" && !c.deleted ? c.email : null);
       const subscriptions = subs.map((s) => {
         const item = s.items?.data?.[0];
         const price = item?.price;
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
           canceled_at: s.canceled_at,
         };
       });
-      const chargeList = charges.data.map((c: any) => ({
+      const chargeList = charges.data.map(c => ({
         id: c.id,
         email: emailOf(c.customer) || c.billing_details?.email || c.receipt_email || null,
         amount: c.amount / 100,

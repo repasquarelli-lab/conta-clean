@@ -46,7 +46,7 @@ serve(async (req) => {
     const last = history[history.length - 1];
     const lastText = last && last.role === "user" ? String(last.content ?? "").slice(0, 4000) : "";
     const prior = (last && last.role === "user" ? history.slice(0, -1) : history)
-      .map((m: any) => `${m?.role === "assistant" ? "Copiloto" : "Usuário"}: ${String(m?.content ?? "").slice(0, 4000)}`)
+      .map((m: { role?: unknown; content?: unknown } | null) => `${m?.role === "assistant" ? "Copiloto" : "Usuário"}: ${String(m?.content ?? "").slice(0, 4000)}`)
       .join("\n");
     // All client-provided content goes in the user role; the client can't impersonate the assistant.
     const allMessages: { role: string; content: string }[] = [{ role: "system", content: systemPrompt }];
@@ -111,7 +111,7 @@ serve(async (req) => {
         : "Olá!") + userContext });
     } else {
       // Inject context into first user message
-      const firstUserIdx = allMessages.findIndex((m: any) => m.role === "user");
+      const firstUserIdx = allMessages.findIndex(m => m.role === "user");
       if (firstUserIdx >= 0 && !allMessages[firstUserIdx].content.includes("--- Dados financeiros")) {
         allMessages[firstUserIdx].content += userContext;
       }

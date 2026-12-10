@@ -15,7 +15,7 @@ const PRICES: Record<string, string> = {
 
 const REFERRAL_COUPON_ID = "uJMk0Uma";
 
-const logStep = (step: string, details?: any) => {
+const logStep = (step: string, details?: Record<string, unknown>) => {
   const detailsStr = details ? ` - ${JSON.stringify(details).replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => maskEmail(m))}` : '';
   console.log(`[CREATE-CHECKOUT] ${step}${detailsStr}`);
 };
@@ -66,7 +66,7 @@ serve(async (req) => {
     const hasReferralDiscount = referral && referral.length > 0;
     logStep("Referral check", { hasReferralDiscount, referralId: referral?.[0]?.id });
 
-    const sessionParams: any = {
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
       line_items: [{ price: priceId, quantity: 1 }],
