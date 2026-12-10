@@ -12,7 +12,7 @@ type AuditRow = {
   created_at: string;
 };
 
-const EVENT_LABELS: Record<string, { label: string; icon: any; tone: string }> = {
+const EVENT_LABELS: Record<string, { label: string; icon: import('lucide-react').LucideIcon; tone: string }> = {
   login: { label: 'Login realizado', icon: LogIn, tone: 'text-emerald-500' },
   logout: { label: 'Logout', icon: LogOut, tone: 'text-muted-foreground' },
   password_changed: { label: 'Senha alterada', icon: KeyRound, tone: 'text-amber-500' },

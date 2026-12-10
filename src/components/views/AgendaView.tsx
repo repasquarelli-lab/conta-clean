@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { dueTodayBills, upcomingBills, overdueBills, dueSoonBills, todayISO, getMonthEntries, currency, formatDate } from '@/lib/store';
+import { type Entry, dueTodayBills, upcomingBills, overdueBills, dueSoonBills, todayISO, getMonthEntries, currency, formatDate } from '@/lib/store';
 import BillItem from '../BillItem';
 import MonthNavigator from '../MonthNavigator';
 import { AlertTriangle, CalendarClock, Clock, CalendarDays, List, LayoutGrid, Bell, type LucideIcon } from 'lucide-react';
@@ -22,15 +22,16 @@ export default function AgendaView() {
     ? getMonthEntries(state, currentMonth).filter(e => e.type === 'expense').sort((a, b) => a.date.localeCompare(b.date))
     : [];
 
-  const sections: { title: string; subtitle: string; icon: LucideIcon; items: any[]; getLabel: (e: any) => string; variant: 'good' | 'warn' | 'bad'; emptyMsg: string }[] = isCurrentMonth
+  type AgendaEntry = Entry & { delta?: number };
+  const sections: { title: string; subtitle: string; icon: LucideIcon; items: AgendaEntry[]; getLabel: (e: AgendaEntry) => string; variant: 'good' | 'warn' | 'bad'; emptyMsg: string }[] = isCurrentMonth
     ? [
         { title: 'Vence hoje', subtitle: 'Prioridade máxima', icon: Clock, items: today, getLabel: () => 'Hoje', variant: 'bad', emptyMsg: 'Nenhuma conta vence hoje.' },
-        { title: 'Próximos 3 dias', subtitle: 'Lembrete antecipado', icon: Bell, items: soon, getLabel: (e: any) => { const d = Math.ceil((new Date(e.date).getTime() - new Date(todayISO()).getTime()) / 86400000); return d === 1 ? 'Amanhã' : `Em ${d} dias`; }, variant: 'warn', emptyMsg: 'Nenhuma conta nos próximos 3 dias.' },
-        { title: 'Próximos 7 dias', subtitle: 'Para você se organizar', icon: CalendarClock, items: week, getLabel: (e: any) => e.delta === 1 ? 'Amanhã' : `Em ${e.delta} dias`, variant: 'warn', emptyMsg: 'Nenhuma conta nesta semana.' },
+        { title: 'Próximos 3 dias', subtitle: 'Lembrete antecipado', icon: Bell, items: soon, getLabel: (e: AgendaEntry) => { const d = Math.ceil((new Date(e.date).getTime() - new Date(todayISO()).getTime()) / 86400000); return d === 1 ? 'Amanhã' : `Em ${d} dias`; }, variant: 'warn', emptyMsg: 'Nenhuma conta nos próximos 3 dias.' },
+        { title: 'Próximos 7 dias', subtitle: 'Para você se organizar', icon: CalendarClock, items: week, getLabel: (e: AgendaEntry) => e.delta === 1 ? 'Amanhã' : `Em ${e.delta} dias`, variant: 'warn', emptyMsg: 'Nenhuma conta nesta semana.' },
         { title: 'Atrasadas', subtitle: 'Contas que já passaram do prazo', icon: AlertTriangle, items: overdue, getLabel: () => 'Atrasada', variant: 'bad', emptyMsg: 'Nenhuma conta atrasada.' },
       ]
     : [
-        { title: 'Contas do mês', subtitle: 'Todas as despesas deste mês', icon: CalendarDays, items: monthEntries, getLabel: (e: any) => e.paid ? 'Pago' : 'Pendente', variant: 'warn', emptyMsg: 'Nenhuma conta neste mês.' },
+        { title: 'Contas do mês', subtitle: 'Todas as despesas deste mês', icon: CalendarDays, items: monthEntries, getLabel: (e: AgendaEntry) => e.paid ? 'Pago' : 'Pendente', variant: 'warn', emptyMsg: 'Nenhuma conta neste mês.' },
       ];
 
   return (

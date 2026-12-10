@@ -6,7 +6,7 @@ import { Lightbulb, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Target
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, LineChart, Line, CartesianGrid, Legend } from 'recharts';
 
-function generateTips(state: any, month: string) {
+function generateTips(state: AppState, month: string) {
   const m = monthMetrics(state, month);
   const counts = paidCount(state, month);
   const top = topCategory(state, month);
