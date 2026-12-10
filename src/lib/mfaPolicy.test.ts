@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canGenerateRecoveryCodes } from '../../supabase/functions/_shared/mfa-policy';
 
 const payload = (claims: Record<string, unknown>) =>
-  'fixture.' + btoa(JSON.stringify(claims)).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_') + '.fixture';
+  'fixture.' + btoa(JSON.stringify(claims)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_') + '.fixture';
 
 describe('MFA recovery generation policy after server authentication', () => {
   const claims = { sub: 'fixture-user', role: 'authenticated', aal: 'aal2' };

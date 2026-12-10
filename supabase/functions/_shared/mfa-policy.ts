@@ -6,7 +6,7 @@ export function canGenerateRecoveryCodes(verifiedToken: string, verifiedUserId: 
   try {
     const parts = verifiedToken.split(".");
     if (parts.length !== 3 || !verifiedUserId) return false;
-    const base64 = parts[1].replaceAll("-", "+").replaceAll("_", "/");
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const claims: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
     if (!claims || typeof claims !== "object") return false;
     return "sub" in claims && claims.sub === verifiedUserId &&
