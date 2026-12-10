@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 interface SubscriptionPaywallProps {
   onCheckout: (plan: 'monthly' | 'annual') => void;
   onBack: () => void;
+  onPortal?: () => void;
   loading?: boolean;
   referralCode?: string;
   dataRetentionDaysLeft?: number | null;
@@ -26,7 +27,7 @@ const features = [
   { icon: Shield, label: 'Sincronização segura na nuvem' },
 ];
 
-export default function SubscriptionPaywall({ onCheckout, onBack, loading, referralCode, dataRetentionDaysLeft, onExportCSV, onExportPDF, exporting }: SubscriptionPaywallProps) {
+export default function SubscriptionPaywall({ onCheckout, onPortal, onBack, loading, referralCode, dataRetentionDaysLeft, onExportCSV, onExportPDF, exporting }: SubscriptionPaywallProps) {
   const [selected, setSelected] = useState<'monthly' | 'annual'>('annual');
 
   const referralLink = referralCode
@@ -54,10 +55,10 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
               <AppLogo size="lg" showText={false} />
             </div>
             <CardTitle className="text-2xl font-bold text-foreground">
-              Seu período gratuito expirou
+              Seu acesso precisa ser regularizado
             </CardTitle>
             <p className="text-muted-foreground mt-2">
-              Continue usando todos os recursos do Conta Clara Lite
+              Se já possui assinatura, regularize o pagamento no portal antes de contratar novamente.
             </p>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -205,6 +206,12 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
               <CreditCard className="w-5 h-5 mr-2" />
               {selected === 'annual' ? 'Assinar plano anual' : 'Assinar plano mensal'}
             </Button>
+
+            {onPortal && (
+              <Button variant="outline" onClick={onPortal} className="w-full">
+                Gerenciar assinatura existente
+              </Button>
+            )}
 
             <Button
               variant="ghost"

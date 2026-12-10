@@ -15,7 +15,7 @@ import CheckoutRecoveryOffer from '@/components/CheckoutRecoveryOffer';
 function ScreenRouter() {
   const { screen, setScreen, onAuthSuccess, logout } = useApp();
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const { hasAccess, loading: subLoading, verificationError, checkSubscription, openCheckout, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
+  const { hasAccess, loading: subLoading, verificationError, checkSubscription, openCheckout, openPortal, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
   const { referralCode } = useReferral(onAuthSuccess.user);
   const { exportCSV, exportPDF, exporting } = useDataExport(onAuthSuccess.user?.id);
 
@@ -69,6 +69,9 @@ function ScreenRouter() {
               if (mfaState === 'error') setMfaRetry(value => value + 1);
               else void checkSubscription();
             }}>Tentar novamente</button>
+          {mfaState === 'ok' && verificationError && (
+            <button type="button" className="text-sm underline w-full" onClick={() => void openPortal()}>Gerenciar assinatura no Stripe</button>
+          )}
           <button type="button" className="text-sm underline w-full" onClick={logout}>Sair</button>
         </section>
       </main>
@@ -91,6 +94,7 @@ function ScreenRouter() {
       <SubscriptionPaywall
         onCheckout={openCheckout}
         loading={checkoutLoading}
+        onPortal={openPortal}
         onBack={logout}
         referralCode={referralCode || undefined}
         dataRetentionDaysLeft={dataRetentionDaysLeft}

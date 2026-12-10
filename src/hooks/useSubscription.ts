@@ -99,12 +99,18 @@ export function useSubscription(user: User | null) {
   }, [user]);
 
   const openPortal = useCallback(async () => {
+    const portalWindow = window.open('about:blank', '_blank');
+    if (portalWindow) portalWindow.opener = null;
     try {
       const { data, error } = await supabase.functions.invoke('customer-portal');
-      if (error) throw error;
-      if (data?.url) window.open(data.url, '_blank');
-    } catch (err) {
-      console.error('Error opening portal:', err);
+      if (error || typeof data?.url !== 'string') throw new Error('Portal unavailable');
+      const url = new URL(data.url);
+      if (url.protocol !== 'https:' || url.hostname !== 'billing.stripe.com') throw new Error('Unexpected portal URL');
+      if (portalWindow) portalWindow.location.href = url.href;
+      else window.location.assign(url.href);
+    } catch {
+      portalWindow?.close();
+      toast.error('Não foi possível abrir o portal. Tente novamente.');
     }
   }, []);
 
