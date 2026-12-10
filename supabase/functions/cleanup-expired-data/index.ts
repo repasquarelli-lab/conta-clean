@@ -72,7 +72,7 @@ serve(async (req) => {
             data_deletion_notified: true,
           }).eq("id", profile.id);
         } catch (err) {
-          logStep("Error notifying user (non-blocking)", { userId: profile.id, error: err.message });
+          logStep("Error notifying user (non-blocking)", { userId: profile.id, error: err instanceof Error ? err.message : String(err) });
         }
       }
     }
@@ -122,10 +122,10 @@ serve(async (req) => {
               });
             }
           } catch (emailErr) {
-            logStep("Error sending deletion confirmation email (non-blocking)", { error: emailErr.message });
+            logStep("Error sending deletion confirmation email (non-blocking)", { error: emailErr instanceof Error ? emailErr.message : String(emailErr) });
           }
         } catch (err) {
-          logStep("Error cleaning user data", { userId: profile.id, error: err.message });
+          logStep("Error cleaning user data", { userId: profile.id, error: err instanceof Error ? err.message : String(err) });
         }
       }
     }

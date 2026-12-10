@@ -29,7 +29,7 @@ const MonthlyReportEmail = ({
 }: MonthlyReportProps) => (
   <Html lang="pt-BR" dir="ltr">
     <Head />
-    <Preview>Seu resumo financeiro de {monthLabel}</Preview>
+    <Preview>{`Seu resumo financeiro de ${monthLabel ?? 'seu mês'}`}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={hero}>

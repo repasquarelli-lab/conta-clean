@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
           canceled_at: s.canceled_at,
         };
       });
-      const chargeList = charges.data.map(c => ({
+      const chargeList = charges.data.map((c: Stripe.Charge) => ({
         id: c.id,
         email: emailOf(c.customer) || c.billing_details?.email || c.receipt_email || null,
         amount: c.amount / 100,

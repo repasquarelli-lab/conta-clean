@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   try {
     // Fetch indices from Yahoo Finance via a public proxy
     const symbols = ['^BVSP', '^IXIC'];
-    const results: Record<string, { price?: number; high?: number; low?: number; change: number }> = {};
+    const results: Record<string, { price?: number; previousClose?: number; high?: number; low?: number; change: number }> = {};
 
     await Promise.all(
       symbols.map(async (symbol) => {
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

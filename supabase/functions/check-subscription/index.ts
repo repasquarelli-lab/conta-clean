@@ -91,7 +91,7 @@ serve(async (req) => {
 
       const all = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
       // "trialing" = card on file, Stripe will charge automatically when the 3-day trial ends
-      const subscriptions = { data: all.data.filter((s) => s.status === "active" || s.status === "trialing") };
+      const subscriptions = { data: all.data.filter((s: Stripe.Subscription) => s.status === "active" || s.status === "trialing") };
       hasActiveSub = subscriptions.data.length > 0;
 
       if (hasActiveSub) {
