@@ -35,7 +35,7 @@ export function useGoals(userId: string | undefined) {
 
   const upsert = useCallback(async (goal: Partial<Goal> & { name: string; target_value: number }) => {
     if (!userId) return;
-    const payload: any = {
+    const payload: import('@/integrations/supabase/types').TablesInsert<'goals'> = {
       user_id: userId,
       name: goal.name,
       target_value: goal.target_value,

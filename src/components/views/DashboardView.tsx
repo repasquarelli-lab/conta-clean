@@ -33,7 +33,7 @@ const CHART_COLORS = [
   'hsl(210, 80%, 55%)',
 ];
 
-function getCategoryData(state: any, month: string) {
+function getCategoryData(state: AppState, month: string) {
   const entries = getMonthEntries(state, month).filter(e => e.type === 'expense');
   const map: Record<string, number> = {};
   entries.forEach(e => { map[e.category] = (map[e.category] || 0) + Number(e.value || 0); });
@@ -42,7 +42,7 @@ function getCategoryData(state: any, month: string) {
     .sort((a, b) => b.value - a.value);
 }
 
-const CustomTooltip = ({ active, payload }: any) => {
+const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: { name?: string; value: number }[] }) => {
   if (!active || !payload?.length) return null;
   const d = payload[0];
   return (

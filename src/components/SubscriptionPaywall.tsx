@@ -1,3 +1,4 @@
+import { PLAN_PRICES } from '@/lib/subscriptionPresentation';
 import { Shield, CreditCard, Sparkles, BarChart3, Bell, Bot, LogOut, Check, Gift, Share2, AlertTriangle, Download, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { toast } from 'sonner';
 interface SubscriptionPaywallProps {
   onCheckout: (plan: 'monthly' | 'annual') => void;
   onBack: () => void;
+  onPortal?: () => void;
   loading?: boolean;
   referralCode?: string;
   dataRetentionDaysLeft?: number | null;
@@ -25,7 +27,7 @@ const features = [
   { icon: Shield, label: 'Sincronização segura na nuvem' },
 ];
 
-export default function SubscriptionPaywall({ onCheckout, onBack, loading, referralCode, dataRetentionDaysLeft, onExportCSV, onExportPDF, exporting }: SubscriptionPaywallProps) {
+export default function SubscriptionPaywall({ onCheckout, onPortal, onBack, loading, referralCode, dataRetentionDaysLeft, onExportCSV, onExportPDF, exporting }: SubscriptionPaywallProps) {
   const [selected, setSelected] = useState<'monthly' | 'annual'>('annual');
 
   const referralLink = referralCode
@@ -53,10 +55,10 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
               <AppLogo size="lg" showText={false} />
             </div>
             <CardTitle className="text-2xl font-bold text-foreground">
-              Seu período gratuito expirou
+              Seu acesso precisa ser regularizado
             </CardTitle>
             <p className="text-muted-foreground mt-2">
-              Continue usando todos os recursos do Conta Clara Lite
+              Se já possui assinatura, regularize o pagamento no portal antes de contratar novamente.
             </p>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -106,11 +108,11 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
                   <div className="flex-1">
                     <p className="text-sm font-bold text-foreground">
                       {dataRetentionDaysLeft <= 0
-                        ? 'Seus dados estão sendo removidos'
-                        : `Seus dados serão excluídos em ${dataRetentionDaysLeft} dia${dataRetentionDaysLeft !== 1 ? 's' : ''}`}
+                        ? 'Prazo de retenção previsto atingido'
+                        : `Prazo previsto de retenção: ${dataRetentionDaysLeft} dia${dataRetentionDaysLeft !== 1 ? 's' : ''}`}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Assine agora para manter seus dados, ou exporte antes que sejam excluídos.
+                      Consulte as condições de retenção e exporte seus dados disponíveis.
                     </p>
                     {(onExportCSV || onExportPDF) && (
                       <div className="flex gap-2 mt-2">
@@ -155,7 +157,7 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
                   <Check className="absolute top-2 right-2 w-4 h-4 text-primary" />
                 )}
                 <p className="text-xs font-medium text-muted-foreground">Mensal</p>
-                <p className="text-xl font-bold text-foreground mt-1">R$ 14,90</p>
+                <p className="text-xl font-bold text-foreground mt-1">{PLAN_PRICES.monthly}</p>
                 <p className="text-xs text-muted-foreground">/mês</p>
               </button>
 
@@ -174,7 +176,7 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
                   ECONOMIZE 11%
                 </div>
                 <p className="text-xs font-medium text-muted-foreground">Anual</p>
-                <p className="text-xl font-bold text-foreground mt-1">R$ 159,90</p>
+                <p className="text-xl font-bold text-foreground mt-1">{PLAN_PRICES.annual}</p>
                 <p className="text-xs text-muted-foreground">R$ 13,33/mês</p>
               </button>
             </div>
@@ -204,6 +206,12 @@ export default function SubscriptionPaywall({ onCheckout, onBack, loading, refer
               <CreditCard className="w-5 h-5 mr-2" />
               {selected === 'annual' ? 'Assinar plano anual' : 'Assinar plano mensal'}
             </Button>
+
+            {onPortal && (
+              <Button variant="outline" onClick={onPortal} className="w-full">
+                Gerenciar assinatura existente
+              </Button>
+            )}
 
             <Button
               variant="ghost"

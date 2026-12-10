@@ -1,3 +1,4 @@
+import { PLAN_PRICES } from '@/lib/subscriptionPresentation';
 import { CreditCard, Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -21,7 +22,7 @@ export default function CheckoutRecoveryOffer({ open, busy, trialActive, onDismi
           <DialogDescription>Você não concluiu a assinatura. Continue com todos os recursos, sem contratar um ano inteiro.</DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
-          <p className="text-3xl font-bold text-foreground">R$ 14,90<span className="text-sm font-normal text-muted-foreground"> /mês</span></p>
+          <p className="text-3xl font-bold text-foreground">{PLAN_PRICES.monthly}<span className="text-sm font-normal text-muted-foreground"> /mês</span></p>
           <p className="text-sm text-muted-foreground">Renovação mensal automática. Cancele quando quiser.</p>
           {trialActive && <p className="text-sm text-primary">A primeira cobrança acontece ao final do seu teste grátis.</p>}
         </div>
@@ -31,10 +32,10 @@ export default function CheckoutRecoveryOffer({ open, busy, trialActive, onDismi
           ))}
         </ul>
         <Button disabled={busy} onClick={() => void onCheckout('monthly')} className="w-full h-auto min-h-11 whitespace-normal">
-          <CreditCard />{busy ? 'Abrindo pagamento...' : 'Continuar com o mensal — R$ 14,90'}
+          <CreditCard />{busy ? 'Abrindo pagamento...' : `Continuar com o mensal — ${PLAN_PRICES.monthly}`}
         </Button>
         <Button disabled={busy} variant="outline" onClick={() => void onCheckout('annual')} className="w-full h-auto min-h-11 whitespace-normal">
-          Anual — R$ 159,90 (economize R$ 18,90/ano)
+          Anual — {PLAN_PRICES.annual} (economize R$ 18,90/ano)
         </Button>
         <Button variant="ghost" onClick={onDismiss}>Agora não</Button>
       </DialogContent>

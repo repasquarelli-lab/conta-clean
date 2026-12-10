@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { PLAN_PRICES, TRIAL_DAYS } from '@/lib/subscriptionPresentation';
 import { useApp } from '@/contexts/AppContext';
 import { toast } from 'sonner';
 import { Cloud, ShieldCheck, Smartphone, DatabaseBackup, ArrowLeft, Mail, Lock, User, LogIn, UserPlus, Send, Eye, EyeOff } from 'lucide-react';
 import AppLogo from './AppLogo';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export default function Auth() {
+export default function Auth({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
   const { setScreen, onAuthSuccess } = useApp();
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [userName, setUserName] = useState('');
@@ -75,14 +76,14 @@ export default function Auth() {
             <AppLogo size="lg" subtitle="Simples de entender. Simples de usar." />
             <h2 className="text-lg md:text-xl font-bold mt-4 md:mt-5 mb-1.5 md:mb-2">Seus dados salvos na nuvem.</h2>
             <p className="text-muted-foreground leading-relaxed text-xs md:text-sm">
-              Crie sua conta para manter suas contas, lançamentos e metas sincronizados entre dispositivos. Tudo seguro e acessível de qualquer lugar.
+              Crie sua conta para manter suas contas, lançamentos e metas sincronizados entre dispositivos. Acesse seus registros com sua conta.
             </p>
             <div className="grid grid-cols-2 gap-2 md:gap-3 mt-3 md:mt-4">
               {[
                 { title: 'Sincronizado', desc: 'Dados salvos na nuvem automaticamente.', icon: Cloud },
-                { title: 'Seguro', desc: 'Seus dados protegidos com login.', icon: ShieldCheck },
+                { title: 'Acesso com conta', desc: 'Entre com seu e-mail e senha.', icon: ShieldCheck },
                 { title: 'Multi-dispositivo', desc: 'Acesse de qualquer aparelho.', icon: Smartphone },
-                { title: 'Backup automático', desc: 'Nunca perca seus dados.', icon: DatabaseBackup },
+                { title: 'Dados e privacidade', desc: 'Consulte as condições de retenção dos dados.', icon: DatabaseBackup },
               ].map(item => (
                 <div key={item.title} className="p-3 md:p-3.5 rounded-[20px] border border-border bg-card/30">
                   <item.icon className="size-4 md:size-5 text-primary mb-1.5 md:mb-2" strokeWidth={1.5} />
@@ -111,7 +112,7 @@ export default function Auth() {
                 {mode === 'login'
                   ? 'Acesse seus dados financeiros salvos na nuvem.'
                   : mode === 'signup'
-                  ? 'Cadastre-se para salvar seus dados com segurança.'
+                  ? `Teste por ${TRIAL_DAYS} dias, a partir da criação da conta, sem cartão no cadastro. Depois, continue por ${PLAN_PRICES.monthly}/mês ou ${PLAN_PRICES.annual}/ano, se contratar.`
                   : 'Informe seu e-mail para receber um link de redefinição.'}
               </p>
               <form onSubmit={handleSubmit} className="mt-4 md:mt-5 grid gap-3">

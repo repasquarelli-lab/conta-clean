@@ -72,7 +72,7 @@ const SubscriptionWelcomeEmail = ({ userName, planLabel = 'Mensal', amount = 'R$
 
 export const template = {
   component: SubscriptionWelcomeEmail,
-  subject: (d: Record<string, any>) => `🎉 Seu Plano ${d?.planLabel || 'Mensal'} está ativo`,
+  subject: (d: Record<string, unknown>) => `🎉 Seu Plano ${d?.planLabel || 'Mensal'} está ativo`,
   displayName: 'Boas-vindas à assinatura',
   previewData: { userName: 'Maria', planLabel: 'Mensal', amount: 'R$ 14,90/mês', renewalDate: '21/11/2026', trialing: false },
 } satisfies TemplateEntry

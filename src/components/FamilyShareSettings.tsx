@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useEffect, useState } from 'react';
 import { Users, Mail, Trash2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,7 +33,7 @@ export default function FamilyShareSettings() {
       const [m, s] = await Promise.all([fam.listMine(), fam.listSharedWithMe()]);
       setMine(m.shares || []);
       setSharedWithMe(s.shares || []);
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
     }
   }
@@ -54,8 +55,8 @@ export default function FamilyShareSettings() {
       toast.success('Convite enviado por e-mail');
       setEmail('');
       reload();
-    } catch (err: any) {
-      toast.error(err?.message || 'Falha ao enviar convite');
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Falha ao enviar convite'));
     } finally {
       setLoading(false);
     }
@@ -67,8 +68,8 @@ export default function FamilyShareSettings() {
       await fam.revoke(id);
       toast.success('Compartilhamento revogado');
       reload();
-    } catch (err: any) {
-      toast.error(err?.message || 'Falha ao revogar');
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Falha ao revogar'));
     }
   }
 

@@ -24,7 +24,7 @@ function previousMonth(): { iso: string; label: string; start: string; end: stri
   return { iso, label, start, end };
 }
 
-async function aiSummary(metrics: any, monthLabel: string): Promise<string> {
+async function aiSummary(metrics: { incomes: number; expenses: number; balance: number; topCategory?: string | null; topCategoryValue?: number }, monthLabel: string): Promise<string> {
   if (!LOVABLE_API_KEY) return "";
   try {
     const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -70,10 +70,10 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: pErr.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const results: any[] = [];
+  const results: { user: string; skipped?: string; ok?: boolean; error?: string }[] = [];
 
   for (const p of profiles || []) {
-    const settings = (p.notification_settings as any) || {};
+    const settings = (p.notification_settings as { enabled?: boolean; monthlyReport?: boolean } | null) || {};
     if (settings.enabled === false || settings.monthlyReport === false) continue;
 
     // Get email

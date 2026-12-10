@@ -11,6 +11,11 @@ interface MarketItem {
   extra?: { high?: string; low?: string; open?: string };
 }
 
+type CurrencyQuote = { bid: string; pctChange: string; high: string; low: string };
+type CurrencyQuotes = Partial<Record<'USDBRL' | 'EURBRL' | 'GBPBRL', CurrencyQuote>>;
+type CryptoQuotes = { bitcoin?: { brl: number; brl_24h_change?: number } };
+type IndexQuotes = Record<string, { price?: number; change?: number; high?: number; low?: number }>;
+
 const REFRESH_INTERVAL = 60_000;
 
 export default function MarketTicker() {
@@ -28,12 +33,12 @@ export default function MarketTicker() {
         supabase.functions.invoke('market-indices').catch(() => null),
       ]);
 
-      let curr: any = {};
-      let crypto: any = {};
-      let indices: any = null;
-      try { if (currRes?.ok) curr = await currRes.json(); } catch {}
-      try { if (cryptoRes?.ok) crypto = await cryptoRes.json(); } catch {}
-      try { if (indicesRes?.data) indices = indicesRes.data; } catch {}
+      let curr: CurrencyQuotes = {};
+      let crypto: CryptoQuotes = {};
+      let indices: IndexQuotes | null = null;
+      try { if (currRes?.ok) curr = await currRes.json(); } catch { /* Independent market feeds may be unavailable. */ }
+      try { if (cryptoRes?.ok) crypto = await cryptoRes.json(); } catch { /* Independent market feeds may be unavailable. */ }
+      try { if (indicesRes?.data) indices = indicesRes.data; } catch { /* Independent market feeds may be unavailable. */ }
 
       const items: MarketItem[] = [];
 

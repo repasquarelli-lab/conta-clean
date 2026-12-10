@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Smartphone, LogOut, AlertTriangle } from 'lucide-react';
@@ -17,14 +18,14 @@ export default function ActiveSessions() {
     setBusy(scope === 'others' ? 'others' : 'all');
     try {
       await logAuditEvent('session_revoked', { scope });
-      const { error } = await supabase.auth.signOut({ scope: scope as any });
+      const { error } = await supabase.auth.signOut({ scope });
       if (error) throw error;
       toast.success(scope === 'others' ? 'Outras sessões encerradas.' : 'Saindo…');
       if (scope === 'global') {
         setTimeout(() => { window.location.href = '/'; }, 600);
       }
-    } catch (e: any) {
-      toast.error('Falha: ' + (e.message || 'erro desconhecido'));
+    } catch (e: unknown) {
+      toast.error('Falha: ' + errorMessage(e, 'erro desconhecido'));
     } finally {
       setBusy(null);
     }

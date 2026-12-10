@@ -128,7 +128,7 @@ serve(async (req) => {
 
       // Enrich with owner profile name
       const enriched = await Promise.all(
-        (data || []).map(async (s: any) => {
+        (data || []).map(async s => {
           const { data: prof } = await supabase
             .from("profiles")
             .select("user_name")
@@ -189,10 +189,10 @@ serve(async (req) => {
     }
 
     throw new Error("Ação desconhecida");
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("family-share error:", err);
     return new Response(
-      JSON.stringify({ error: err?.message || "Erro interno" }),
+      JSON.stringify({ error: err instanceof Error ? err.message : "Erro interno" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

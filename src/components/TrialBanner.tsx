@@ -1,3 +1,4 @@
+import { PLAN_PRICES } from '@/lib/subscriptionPresentation';
 import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,10 +28,10 @@ export default function TrialBanner({ user }: { user: User | null }) {
       </div>
       <div className="flex gap-2">
         <Button size="sm" className="rounded-xl" disabled={busy} onClick={() => start('monthly')}>
-          Ativar plano mensal — R$ 14,90
+          Ativar plano mensal — {PLAN_PRICES.monthly}
         </Button>
         <Button size="sm" variant="outline" className="rounded-xl" disabled={busy} onClick={() => start('annual')}>
-          Anual R$ 159,90
+          Anual {PLAN_PRICES.annual}
         </Button>
       </div>
     </div>

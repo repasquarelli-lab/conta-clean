@@ -1,8 +1,9 @@
+import { errorMessage } from '@/lib/errorMessage';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ShieldCheck, ShieldOff, KeyRound, Loader2, Check, X, Download, RefreshCw, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
-import { trustExpiresAt, untrustDevice } from '@/lib/trustedDevices';
+import { untrustDevice } from '@/lib/trustedDevices';
 import { logAuditEvent } from '@/lib/auditLog';
 
 type Factor = { id: string; status: string; friendly_name?: string | null };
@@ -18,14 +19,12 @@ export default function TwoFactorSettings() {
   const [busy, setBusy] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
   const [userId, setUserId] = useState<string>('');
-  const [trustExpiry, setTrustExpiry] = useState<number | null>(null);
 
   async function refresh() {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       setUserId(user.id);
-      setTrustExpiry(trustExpiresAt(user.id));
     }
     const { data } = await supabase.auth.mfa.listFactors();
     const verified = data?.totp?.find(f => f.status === 'verified') || null;
@@ -51,8 +50,8 @@ export default function TwoFactorSettings() {
       setPendingFactorId(data.id);
       setQr(data.totp.qr_code);
       setSecret(data.totp.secret);
-    } catch (e: any) {
-      toast.error('Falha ao iniciar 2FA: ' + (e.message || ''));
+    } catch (e: unknown) {
+      toast.error('Falha ao iniciar 2FA: ' + errorMessage(e, ''));
       setEnrolling(false);
     } finally {
       setBusy(false);
@@ -60,12 +59,12 @@ export default function TwoFactorSettings() {
   }
 
   async function generateBackupCodes() {
-    const { data, error } = await supabase.functions.invoke('mfa-backup-codes?action=generate');
-    if (error || (data as any)?.error) {
-      toast.error('Falha ao gerar códigos: ' + (error?.message || (data as any)?.error || ''));
+    const { data, error } = await supabase.functions.invoke<{ error?: string; codes?: unknown }>('mfa-backup-codes?action=generate');
+    if (error || data?.error || !Array.isArray(data?.codes) || !data.codes.every((code): code is string => typeof code === 'string')) {
+      toast.error('Falha ao gerar códigos de recuperação. Tente novamente.');
       return null;
     }
-    return (data as any).codes as string[];
+    return data.codes;
   }
 
   async function verifyEnroll() {
@@ -88,7 +87,7 @@ export default function TwoFactorSettings() {
       setPendingFactorId(null);
       setQr(''); setSecret(''); setCode('');
       await refresh();
-    } catch (e: any) {
+    } catch (e: unknown) {
       toast.error('Código inválido. Tente novamente.');
     } finally {
       setBusy(false);
@@ -116,8 +115,8 @@ export default function TwoFactorSettings() {
       await logAuditEvent('mfa_disabled', {});
       setBackupCodes(null);
       await refresh();
-    } catch (e: any) {
-      toast.error('Erro: ' + (e.message || ''));
+    } catch (e: unknown) {
+      toast.error('Erro: ' + errorMessage(e, ''));
     } finally {
       setBusy(false);
     }
@@ -146,12 +145,6 @@ export default function TwoFactorSettings() {
     URL.revokeObjectURL(url);
   }
 
-  function untrustThisDevice() {
-    if (!userId) return;
-    untrustDevice(userId);
-    setTrustExpiry(null);
-    toast.success('Dispositivo removido. Será necessário 2FA no próximo acesso.');
-  }
 
   return (
     <div className="glass-panel p-4 mb-4">
@@ -186,20 +179,9 @@ export default function TwoFactorSettings() {
             <RefreshCw className="size-3.5" /> Gerar novos códigos de recuperação
           </button>
 
-          {trustExpiry && (
-            <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-accent border border-border">
-              <div className="flex items-center gap-2">
-                <Smartphone className="size-4 text-muted-foreground" strokeWidth={1.5} />
-                <div className="text-xs">
-                  <div className="font-medium">Dispositivo confiável</div>
-                  <div className="text-muted-foreground">Expira em {new Date(trustExpiry).toLocaleDateString('pt-BR')}</div>
-                </div>
-              </div>
-              <button onClick={untrustThisDevice} className="text-xs underline text-destructive bg-transparent border-none cursor-pointer">
-                Remover
-              </button>
-            </div>
-          )}
+          <p className="text-xs text-muted-foreground">
+            O acesso exige a verificação da sessão. Dispositivos anteriormente marcados como confiáveis não dispensam o 2FA.
+          </p>
         </div>
       ) : !enrolling ? (
         <button onClick={startEnroll} disabled={busy} className="brand-gradient border-none rounded-2xl px-4 py-2.5 font-bold cursor-pointer text-sm text-primary-foreground flex items-center gap-1.5 disabled:opacity-50">

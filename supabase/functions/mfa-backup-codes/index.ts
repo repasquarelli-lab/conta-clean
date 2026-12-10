@@ -1,5 +1,6 @@
 // Manages 2FA backup codes: generate (auth required) and recover (public, validates code → unenrolls all TOTP factors)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { canGenerateRecoveryCodes } from "../_shared/mfa-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,12 +43,15 @@ Deno.serve(async (req) => {
       const userClient = createClient(SUPABASE_URL, ANON_KEY, {
         global: { headers: { Authorization: authHeader } },
       });
-      const { data: u, error: ue } = await userClient.auth.getUser();
+      const { data: u, error: ue } = await userClient.auth.getUser(token);
       if (ue || !u?.user) return json({ error: "Unauthorized" }, 401);
       const userId = u.user.id;
+      // getUser(token) verifies the token before its assurance claims are evaluated.
+      if (!canGenerateRecoveryCodes(token, userId)) return json({ error: "Verificação em duas etapas necessária" }, 403);
 
       // Delete previous codes
-      await admin.from("mfa_backup_codes").delete().eq("user_id", userId);
+      const { error: deleteError } = await admin.from("mfa_backup_codes").delete().eq("user_id", userId);
+      if (deleteError) return json({ error: "Não foi possível substituir os códigos" }, 500);
 
       const codes = Array.from({ length: 10 }, generateCode);
       const rows = await Promise.all(codes.map(async (c) => ({
@@ -97,25 +101,27 @@ Deno.serve(async (req) => {
       if (!row) return json({ error: "Código de recuperação inválido" }, 401);
       if (row.used_at) return json({ error: "Este código já foi utilizado" }, 401);
 
-      await admin.from("mfa_backup_codes").update({ used_at: new Date().toISOString() }).eq("id", row.id);
+      // Claim the recovery code once, even when requests arrive concurrently.
+      const { data: claimed, error: claimError } = await admin.from("mfa_backup_codes")
+        .update({ used_at: new Date().toISOString() }).eq("id", row.id)
+        .eq("user_id", userId).is("used_at", null).select("id").maybeSingle();
+      if (claimError) return json({ error: "Não foi possível validar o código" }, 500);
+      if (!claimed) return json({ error: "Este código já foi utilizado" }, 401);
 
-      // Unenroll ALL MFA factors via admin API
-      // @ts-ignore
-      const { data: factorList } = await (admin.auth.admin as any).mfa.listFactors({ userId });
-      const factors = factorList?.factors || [];
-      for (const f of factors) {
-        try {
-          // @ts-ignore
-          await (admin.auth.admin as any).mfa.deleteFactor({ userId, id: f.id });
-        } catch (_) { /* ignore */ }
+      // Never report recovery as successful when the Auth API failed.
+      const { data: factorList, error: listError } = await admin.auth.admin.mfa.listFactors({ userId });
+      if (listError || !factorList) return json({ error: "Recuperação incompleta. Use outro código ou contate o suporte." }, 500);
+      for (const factor of factorList.factors) {
+        const { error: factorError } = await admin.auth.admin.mfa.deleteFactor({ userId, id: factor.id });
+        if (factorError) return json({ error: "Recuperação incompleta. Use outro código ou contate o suporte." }, 500);
       }
 
       return json({ success: true });
     }
 
     return json({ error: "Unknown action" }, 400);
-  } catch (e: any) {
-    return json({ error: e.message || "Internal error" }, 500);
+  } catch {
+    return json({ error: "Internal error" }, 500);
   }
 });
 

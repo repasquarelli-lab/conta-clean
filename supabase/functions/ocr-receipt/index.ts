@@ -107,7 +107,7 @@ serve(async (req) => {
 
     const data = await aiResp.json();
     const call = data?.choices?.[0]?.message?.tool_calls?.[0];
-    let parsed: any = null;
+    let parsed: unknown = null;
     if (call?.function?.arguments) {
       try { parsed = JSON.parse(call.function.arguments); } catch { /* ignore */ }
     }

@@ -66,7 +66,7 @@ const TrialEndingEmail = ({ userName, willBeCharged, amount = 'R$ 14,90', planLa
 
 export const template = {
   component: TrialEndingEmail,
-  subject: (d: Record<string, any>) =>
+  subject: (d: Record<string, unknown>) =>
     d?.willBeCharged ? '⏰ Amanhã sua assinatura começa' : '⏰ Seu teste grátis termina amanhã',
   displayName: 'Fim do teste grátis',
   previewData: { userName: 'Maria', willBeCharged: true, amount: 'R$ 14,90', planLabel: 'mensal' },
