@@ -54,7 +54,7 @@ export const DataDeletionWarningEmail: React.FC<DataDeletionWarningProps> = ({
 
 export const template = {
   component: DataDeletionWarningEmail,
-  subject: (data: Record<string, any>) =>
+  subject: (data: Record<string, unknown>) =>
     `⚠️ Seus dados serão excluídos em ${data.daysLeft || 5} dias — Conta Clara Lite`,
   displayName: 'Aviso de exclusão de dados',
   previewData: { userName: 'Maria', daysLeft: 5 },

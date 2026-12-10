@@ -94,7 +94,7 @@ const MonthlyReportEmail = ({
 
 export const template = {
   component: MonthlyReportEmail,
-  subject: (d: Record<string, any>) => `📊 Seu resumo de ${d.monthLabel || 'do mês'}`,
+  subject: (d: Record<string, unknown>) => `📊 Seu resumo de ${d.monthLabel || 'do mês'}`,
   displayName: 'Relatório mensal',
   previewData: {
     userName: 'João',

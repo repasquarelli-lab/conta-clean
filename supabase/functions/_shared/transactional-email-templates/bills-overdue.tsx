@@ -42,7 +42,7 @@ const BillsOverdueEmail = ({ userName, bills = [], total }: Props) => (
 
 export const template = {
   component: BillsOverdueEmail,
-  subject: (d: Record<string, any>) => (d?.bills?.length || 0) > 1 ? `🔔 ${d.bills.length} contas fixas em atraso` : '🔔 Você tem uma conta fixa em atraso',
+  subject: (d: Record<string, unknown>) => Array.isArray(d.bills) && d.bills.length > 1 ? `🔔 ${d.bills.length} contas fixas em atraso` : '🔔 Você tem uma conta fixa em atraso',
   displayName: 'Contas fixas em atraso',
   previewData: { userName: 'Maria', bills: [{ name: 'Aluguel', value: 'R$ 1.200,00', date: '10/11' }], total: 'R$ 1.200,00' },
 } satisfies TemplateEntry
