@@ -17,12 +17,12 @@ export function useCloudSync(userId: string | undefined) {
 
     if (profileRes.error) return null;
 
-    const profile: any = profileRes.data;
-    const fixedBills: FixedBill[] = (fixedRes.data || []).map((f: any) => ({
+    const profile = profileRes.data;
+    const fixedBills: FixedBill[] = (fixedRes.data || []).map(f => ({
       id: f.id, name: f.name, value: Number(f.value), day: f.day, category: f.category,
     }));
 
-    const entries: Entry[] = (entriesRes.data || []).map((e: any) => ({
+    const entries: Entry[] = (entriesRes.data || []).map(e => ({
       id: e.id,
       type: e.type as 'income' | 'expense',
       desc: e.description,
@@ -35,11 +35,11 @@ export function useCloudSync(userId: string | undefined) {
       cardId: e.card_id || undefined,
     }));
 
-    const budgetGoals: BudgetGoal[] = (goalsRes.data || []).map((g: any) => ({
+    const budgetGoals: BudgetGoal[] = (goalsRes.data || []).map(g => ({
       category: g.category, limit: Number(g.limit),
     }));
 
-    const creditCards: CreditCard[] = (cardsRes.data || []).map((c: any) => ({
+    const creditCards: CreditCard[] = (cardsRes.data || []).map(c => ({
       id: c.id,
       name: c.name,
       brand: c.brand || '',
@@ -82,7 +82,7 @@ export function useCloudSync(userId: string | undefined) {
         notification_settings: JSON.parse(JSON.stringify(state.notificationSettings || defaultNotificationSettings)),
         onboarding_completed: !!state.onboardingCompleted,
         updated_at: new Date().toISOString(),
-      } as any).eq('id', userId);
+      }).eq('id', userId);
 
       await supabase.from('fixed_bills').delete().eq('user_id', userId);
       if (state.fixedBills.length > 0) {

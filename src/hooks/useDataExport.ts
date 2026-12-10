@@ -30,21 +30,21 @@ export function useDataExport(userId: string | undefined) {
       // Entries
       lines.push('=== LANÇAMENTOS ===');
       lines.push('Tipo,Descrição,Valor,Data,Categoria,Pago,Recorrente');
-      data.entries.forEach((e: any) => {
+      data.entries.forEach(e => {
         lines.push(`${e.type === 'income' ? 'Receita' : 'Despesa'},"${e.description}",${e.value},${e.date},"${e.category}",${e.paid ? 'Sim' : 'Não'},${e.recurring ? 'Sim' : 'Não'}`);
       });
 
       lines.push('');
       lines.push('=== CONTAS FIXAS ===');
       lines.push('Nome,Valor,Dia,Categoria');
-      data.fixedBills.forEach((f: any) => {
+      data.fixedBills.forEach(f => {
         lines.push(`"${f.name}",${f.value},${f.day},"${f.category}"`);
       });
 
       lines.push('');
       lines.push('=== METAS DE ORÇAMENTO ===');
       lines.push('Categoria,Limite');
-      data.budgetGoals.forEach((g: any) => {
+      data.budgetGoals.forEach(g => {
         lines.push(`"${g.category}",${g.limit}`);
       });
 
@@ -95,8 +95,8 @@ export function useDataExport(userId: string | undefined) {
       html += `<p class="meta">Exportado em ${today}</p>`;
 
       // Summary
-      const totalIncome = data.entries.filter((e: any) => e.type === 'income').reduce((s: number, e: any) => s + Number(e.value), 0);
-      const totalExpense = data.entries.filter((e: any) => e.type === 'expense').reduce((s: number, e: any) => s + Number(e.value), 0);
+      const totalIncome = data.entries.filter(e => e.type === 'income').reduce((s: number, e) => s + Number(e.value), 0);
+      const totalExpense = data.entries.filter(e => e.type === 'expense').reduce((s: number, e) => s + Number(e.value), 0);
       html += `<div class="summary">
         <p>Total de lançamentos: <span>${data.entries.length}</span> | 
         Contas fixas: <span>${data.fixedBills.length}</span> | 
@@ -110,7 +110,7 @@ export function useDataExport(userId: string | undefined) {
       if (data.entries.length > 0) {
         html += `<h2>Lançamentos (${data.entries.length})</h2><table>
           <tr><th>Tipo</th><th>Descrição</th><th>Valor</th><th>Data</th><th>Categoria</th><th>Pago</th></tr>`;
-        data.entries.forEach((e: any) => {
+        data.entries.forEach(e => {
           html += `<tr>
             <td>${e.type === 'income' ? '📈 Receita' : '📉 Despesa'}</td>
             <td>${esc(e.description)}</td>
@@ -127,7 +127,7 @@ export function useDataExport(userId: string | undefined) {
       if (data.fixedBills.length > 0) {
         html += `<h2>Contas Fixas (${data.fixedBills.length})</h2><table>
           <tr><th>Nome</th><th>Valor</th><th>Dia</th><th>Categoria</th></tr>`;
-        data.fixedBills.forEach((f: any) => {
+        data.fixedBills.forEach(f => {
           html += `<tr><td>${esc(f.name)}</td><td>${formatCurrency(Number(f.value))}</td><td>${esc(f.day)}</td><td>${esc(f.category)}</td></tr>`;
         });
         html += `</table>`;
@@ -137,7 +137,7 @@ export function useDataExport(userId: string | undefined) {
       if (data.budgetGoals.length > 0) {
         html += `<h2>Metas de Orçamento (${data.budgetGoals.length})</h2><table>
           <tr><th>Categoria</th><th>Limite</th></tr>`;
-        data.budgetGoals.forEach((g: any) => {
+        data.budgetGoals.forEach(g => {
           html += `<tr><td>${esc(g.category)}</td><td>${formatCurrency(Number(g.limit))}</td></tr>`;
         });
         html += `</table>`;

@@ -38,7 +38,7 @@ export function useAuth() {
   };
 
   const signOut = async () => {
-    try { const { logAuditEvent } = await import('@/lib/auditLog'); await logAuditEvent('logout', {}); } catch {}
+    try { const { logAuditEvent } = await import('@/lib/auditLog'); await logAuditEvent('logout', {}); } catch { /* Best-effort logout audit must not prevent sign-out. */ }
     await supabase.auth.signOut();
   };
 
