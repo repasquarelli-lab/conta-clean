@@ -1,4 +1,6 @@
-import { getAuthUser, isServiceRole, maskEmail, safeOrigin } from "../_shared/auth.ts";
+import { maskEmail } from "../_shared/auth.ts";
+import { LITE_PLANS, selectLiteEntitlement } from "../_shared/billing-policy.ts";
+import { BillingReconciliationRequired, listBillingSubscriptions, resolveBillingCustomer } from "../_shared/billing-customer.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
@@ -41,19 +43,21 @@ serve(async (req) => {
     logStep("User authenticated", { userId: user.id });
 
     // Check if user is admin — admins get full access
-    const { data: roles } = await supabaseClient
+    const { data: roles, error: rolesError } = await supabaseClient
       .from("user_roles")
       .select("role")
       .eq("user_id", user.id)
       .eq("role", "admin");
 
+    if (rolesError) throw new Error("Could not verify account role");
     if (roles && roles.length > 0) {
       logStep("User is admin, granting full access");
       // Clear any retention tracking for admins
-      await supabaseClient.from("profiles").update({
+      const { error: clearError } = await supabaseClient.from("profiles").update({
         subscription_ended_at: null,
         data_deletion_notified: false,
       }).eq("id", user.id);
+      if (clearError) throw new Error("Could not clear retention marker");
 
       return new Response(JSON.stringify({
         subscribed: true,
@@ -78,27 +82,23 @@ serve(async (req) => {
     logStep("Trial check", { diffDays, trialActive, trialDaysLeft });
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+    const customer = await resolveBillingCustomer(stripe, user);
 
     let hasActiveSub = false;
-    let subscriptionEnd = null;
+    let subscriptionEnd: string | null = null;
     let planInterval: string | null = null;
     let subTrialing = false;
 
-    if (customers.data.length > 0) {
-      const customerId = customers.data[0].id;
-      logStep("Found Stripe customer", { customerId });
-
-      const all = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
-      // "trialing" = card on file, Stripe will charge automatically when the 3-day trial ends
-      const subscriptions = { data: all.data.filter((s: Stripe.Subscription) => s.status === "active" || s.status === "trialing") };
-      hasActiveSub = subscriptions.data.length > 0;
-
-      if (hasActiveSub) {
-        const subscription = subscriptions.data[0];
-        subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
-        planInterval = subscription.items?.data?.[0]?.price?.recurring?.interval ?? null;
-        subTrialing = subscription.status === "trialing";
+    if (customer) {
+      const subscriptions = await listBillingSubscriptions(stripe, customer.id);
+      const entitlement = selectLiteEntitlement(subscriptions, customer.id, now.getTime());
+      hasActiveSub = entitlement !== null;
+      if (entitlement) {
+        const subscription = subscriptions.find(s => s.id === entitlement.subscriptionId);
+        if (!subscription) throw new Error("Subscription verification incomplete");
+        subscriptionEnd = new Date(entitlement.periodEnd * 1000).toISOString();
+        planInterval = LITE_PLANS[entitlement.plan].interval;
+        subTrialing = entitlement.trialing;
 
         // Welcome email once per subscription (idempotent by subscription id)
         try {
@@ -116,7 +116,7 @@ serve(async (req) => {
                 userName: prof?.user_name || undefined,
                 planLabel: annual ? "Anual" : "Mensal",
                 amount: annual ? "R$ 159,90/ano" : "R$ 14,90/mês",
-                renewalDate: new Date(subscription.current_period_end * 1000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+                renewalDate: new Date(entitlement.periodEnd * 1000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
                 trialing: subTrialing,
               },
             },
@@ -127,41 +127,57 @@ serve(async (req) => {
         }
         logStep("Active subscription found", { subscriptionId: subscription.id });
 
-        // Reward referrer only once the referred user has actually paid
+        // Existing referral terms: verify actual payment and the referrer's Lite contract before claiming.
         try {
-          const { data: claimed } = await supabaseClient
-            .from("referrals")
-            .update({ reward_applied: true })
-            .eq("referred_id", user.id)
-            .eq("status", "converted")
-            .eq("reward_applied", false)
-            .select("id, referrer_id");
-          const ref = claimed?.[0];
-          if (ref) {
-            const { data: refUser } = await supabaseClient.auth.admin.getUserById(ref.referrer_id);
-            const refEmail = refUser?.user?.email;
-            if (refEmail) {
-              const refCustomers = await stripe.customers.list({ email: refEmail, limit: 1 });
-              if (refCustomers.data.length > 0) {
-                const refSubs = await stripe.subscriptions.list({ customer: refCustomers.data[0].id, status: "active", limit: 1 });
-                if (refSubs.data.length > 0) {
-                  await stripe.subscriptions.update(refSubs.data[0].id, { coupon: "uJMk0Uma" });
-                  const { data: prof } = await supabaseClient.from("profiles").select("user_name").eq("id", ref.referrer_id).maybeSingle();
-                  await supabaseClient.functions.invoke("send-transactional-email", {
-                    body: {
-                      templateName: "referral-reward",
-                      recipientEmail: refEmail,
-                      idempotencyKey: `referral-reward-${ref.id}`,
-                      templateData: { referrerName: prof?.user_name || undefined },
-                    },
-                  });
-                  logStep("Referrer rewarded", { referrerId: ref.referrer_id });
+          if (!subTrialing && subscription.latest_invoice) {
+            const invoiceId = typeof subscription.latest_invoice === "string"
+              ? subscription.latest_invoice : subscription.latest_invoice.id;
+            const invoice = await stripe.invoices.retrieve(invoiceId);
+            if (invoice.status === "paid" && invoice.currency === "brl" && invoice.amount_paid > 0) {
+              const { data: pending, error: pendingError } = await supabaseClient.from("referrals")
+                .select("id, referrer_id")
+                .eq("referred_id", user.id).eq("status", "converted")
+                .eq("reward_applied", false).limit(2);
+              if (pendingError) throw new Error("Referral verification failed");
+              if (pending?.length === 1) {
+                const ref = pending[0];
+                const { data: refUser, error: refUserError } = await supabaseClient.auth.admin.getUserById(ref.referrer_id);
+                if (refUserError || !refUser?.user) throw new Error("Referrer verification failed");
+                const refCustomer = await resolveBillingCustomer(stripe, refUser.user);
+                if (refCustomer) {
+                  const refSubscriptions = await listBillingSubscriptions(stripe, refCustomer.id);
+                  const refEntitlement = selectLiteEntitlement(refSubscriptions, refCustomer.id, now.getTime());
+                  if (refEntitlement && !refEntitlement.trialing) {
+                    // Claim once. Do not automatically retry an uncertain provider mutation.
+                    const { data: claimed, error: claimError } = await supabaseClient.from("referrals")
+                      .update({ reward_applied: true }).eq("id", ref.id).eq("reward_applied", false)
+                      .eq("referred_id", user.id).select("id").maybeSingle();
+                    if (claimError) throw new Error("Referral claim failed");
+                    if (claimed) {
+                      await stripe.subscriptions.update(refEntitlement.subscriptionId, {
+                        discounts: [{ coupon: "uJMk0Uma" }],
+                      }, { idempotencyKey: `cc-lite-referral-v1-${ref.id}` });
+                      const { data: prof } = await supabaseClient.from("profiles").select("user_name").eq("id", ref.referrer_id).maybeSingle();
+                      if (refUser.user.email) {
+                        await supabaseClient.functions.invoke("send-transactional-email", {
+                          body: {
+                            templateName: "referral-reward",
+                            recipientEmail: refUser.user.email,
+                            idempotencyKey: `referral-reward-${ref.id}`,
+                            templateData: { referrerName: prof?.user_name || undefined },
+                          },
+                        });
+                      }
+                      logStep("Referrer rewarded", { referralId: ref.id });
+                    }
+                  }
                 }
               }
             }
           }
-        } catch (e) {
-          logStep("Referral reward error (non-blocking)", { error: (e as Error).message });
+        } catch {
+          // A claim/provider failure requires operator reconciliation; never apply by email.
+          logStep("Referral reward requires reconciliation");
         }
       } else {
         logStep("No active subscription found");
@@ -173,7 +189,7 @@ serve(async (req) => {
     const hasAccess = hasActiveSub || trialActive;
 
     // Server-side paywall: record paid period (+2 days grace) for RLS checks
-    await supabaseClient.from("subscription_access").upsert({
+    const { error: accessError } = await supabaseClient.from("subscription_access").upsert({
       user_id: user.id,
       paid_until: hasActiveSub && subscriptionEnd
         ? new Date(new Date(subscriptionEnd).getTime() + 2 * 86400000).toISOString()
@@ -181,25 +197,30 @@ serve(async (req) => {
       updated_at: new Date().toISOString(),
     });
 
+    if (accessError) throw new Error("Could not persist verified entitlement");
+
     // Track subscription_ended_at for data retention policy
     if (hasAccess) {
       // User has access — clear any retention tracking
-      await supabaseClient.from("profiles").update({
+      const { error: clearError } = await supabaseClient.from("profiles").update({
         subscription_ended_at: null,
         data_deletion_notified: false,
       }).eq("id", user.id);
+      if (clearError) throw new Error("Could not clear retention marker");
     } else {
       // User lost access — set subscription_ended_at if not already set
-      const { data: profile } = await supabaseClient
+      const { data: profile, error: profileError } = await supabaseClient
         .from("profiles")
         .select("subscription_ended_at")
         .eq("id", user.id)
         .single();
+      if (profileError || !profile) throw new Error("Could not verify retention state");
 
       if (!profile?.subscription_ended_at) {
-        await supabaseClient.from("profiles").update({
+        const { error: markError } = await supabaseClient.from("profiles").update({
           subscription_ended_at: new Date().toISOString(),
-        }).eq("id", user.id);
+        }).eq("id", user.id).is("subscription_ended_at", null);
+        if (markError) throw new Error("Could not persist retention marker");
         logStep("Marked subscription_ended_at for data retention");
       }
     }
@@ -207,11 +228,12 @@ serve(async (req) => {
     // Calculate data retention days left
     let dataRetentionDaysLeft: number | null = null;
     if (!hasAccess) {
-      const { data: profile } = await supabaseClient
+      const { data: profile, error: profileError } = await supabaseClient
         .from("profiles")
         .select("subscription_ended_at")
         .eq("id", user.id)
         .single();
+      if (profileError || !profile) throw new Error("Could not verify retention state");
 
       if (profile?.subscription_ended_at) {
         const endedAt = new Date(profile.subscription_ended_at);
@@ -233,11 +255,13 @@ serve(async (req) => {
       status: 200,
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
+    const reconciliation = error instanceof BillingReconciliationRequired;
+    logStep("Verification failed", { reconciliation });
+    return new Response(JSON.stringify({
+      error: reconciliation ? "Vinculação de assinatura pendente. Contate o suporte." : "Verificação de assinatura indisponível.",
+    }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      status: reconciliation ? 409 : 503,
     });
   }
 });
