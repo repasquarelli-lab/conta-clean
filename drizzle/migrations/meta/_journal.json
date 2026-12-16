@@ -36,6 +36,13 @@
       "when": 1797421591035,
       "tag": "0004_lock_trusted_devices_table",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797421817174,
+      "tag": "0005_restore_policy_function_access",
+      "breakpoints": true
     }
   ]
 }
