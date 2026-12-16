@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { mfaSatisfied } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,9 +30,14 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = body.action as string;
 
+    if (["invite", "accept", "revoke"].includes(action) && !(await mfaSatisfied(req))) {
+      throw new Error("Confirme a verificação em duas etapas");
+    }
+
     if (action === "invite") {
       const email = String(body.email || "").trim().toLowerCase();
-      if (!email || !email.includes("@")) throw new Error("E-mail inválido");
+      if (email.length > 254 || !/^[^\s@<>,;"']+@[^\s@<>,;"']+\.[a-z]{2,}$/.test(email)) throw new Error("E-mail inválido");
+      if (email === (user.email || "").toLowerCase()) throw new Error("Você não pode convidar a si mesmo");
 
       // Try find existing
       const { data: existing } = await supabase
@@ -46,6 +52,11 @@ serve(async (req) => {
         .select("id", { count: "exact", head: true })
         .eq("owner_id", user.id)
         .neq("status", "revoked");
+      // Lifetime cap on distinct invited addresses (revoked ones included)
+      const { count: totalCount } = await supabase
+        .from("family_shares")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", user.id);
       const { data: canUse } = await supabase.rpc("has_app_access", { _user_id: user.id });
       if (!canUse) throw new Error("Assinatura necessária para convidar");
 
@@ -53,6 +64,7 @@ serve(async (req) => {
       let shouldEmail = false;
       if (!share) {
         if ((activeCount ?? 0) >= 5) throw new Error("Limite de 5 convites atingido");
+        if ((totalCount ?? 0) >= 10) throw new Error("Limite de convites atingido");
         shouldEmail = true;
         const { data: inserted, error: insErr } = await supabase
           .from("family_shares")
@@ -63,10 +75,14 @@ serve(async (req) => {
         share = inserted;
       } else if (share.status === "revoked") {
         if ((activeCount ?? 0) >= 5) throw new Error("Limite de 5 convites atingido");
+        // At most one invite e-mail per address every 24 hours
+        if (Date.now() - new Date(share.created_at).getTime() < 86400000) {
+          throw new Error("Aguarde 24 horas para reenviar este convite");
+        }
         shouldEmail = true;
         const { data: updated } = await supabase
           .from("family_shares")
-          .update({ status: "pending", invitee_id: null, accepted_at: null })
+          .update({ status: "pending", invitee_id: null, accepted_at: null, created_at: new Date().toISOString() })
           .eq("id", share.id)
           .select()
           .single();
@@ -79,7 +95,9 @@ serve(async (req) => {
         .select("user_name")
         .eq("id", user.id)
         .maybeSingle();
-      const ownerName = ownerProfile?.user_name || user.email || "Alguém";
+      // The name goes into the e-mail body: strip links and keep it short
+      const ownerName = String(ownerProfile?.user_name || "")
+        .replace(/https?:\/\/\S+|www\.\S+|[<>]/gi, "").replace(/\s+/g, " ").trim().slice(0, 40) || "Alguém";
 
       // Send invite e-mail (best effort)
       const acceptUrl = `${Deno.env.get("SUPABASE_URL")?.replace("ioatqhiqhzumuxivjcon.supabase.co", "appcontaclaralite.lovable.app") || "https://appcontaclaralite.lovable.app"}/?familyInvite=${share!.invite_token}`;
@@ -160,6 +178,13 @@ serve(async (req) => {
         throw new Error("Você não pode aceitar seu próprio convite");
       }
 
+      if (share.status === "accepted" && share.invitee_id === user.id) {
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (share.status !== "pending") throw new Error("Este convite não está mais disponível");
+
       const { error: upErr } = await supabase
         .from("family_shares")
         .update({
@@ -167,7 +192,8 @@ serve(async (req) => {
           status: "accepted",
           accepted_at: new Date().toISOString(),
         })
-        .eq("id", share.id);
+        .eq("id", share.id)
+        .eq("status", "pending");
       if (upErr) throw upErr;
 
       return new Response(JSON.stringify({ success: true }), {

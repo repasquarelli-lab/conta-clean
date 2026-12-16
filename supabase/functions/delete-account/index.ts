@@ -2,6 +2,7 @@
 // da própria conta (LGPD - direito ao esquecimento).
 // Apaga dados do app + identidade no Auth.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { mfaSatisfied } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,6 +39,12 @@ Deno.serve(async (req) => {
       });
     }
     const userId = userData.user.id;
+    if (!(await mfaSatisfied(req))) {
+      return new Response(JSON.stringify({ error: "Confirme a verificação em duas etapas" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Cliente admin para deletar dados e usuário
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
@@ -47,7 +54,10 @@ Deno.serve(async (req) => {
     await admin.from("fixed_bills").delete().eq("user_id", userId);
     await admin.from("budget_goals").delete().eq("user_id", userId);
     await admin.from("user_roles").delete().eq("user_id", userId);
-    await admin.from("referrals").delete().or(`referrer_id.eq.${userId},referred_id.eq.${userId}`);
+    // Only the user's own referral code is removed. A referral where this user was the
+    // invited person belongs to the referrer and is kept so their reward is not lost.
+    await admin.from("referrals").delete().eq("referrer_id", userId);
+    await admin.from("mfa_trusted_devices").delete().eq("user_id", userId);
     await admin.from("profiles").delete().eq("id", userId);
 
     // Apagar usuário do Auth (cascade)

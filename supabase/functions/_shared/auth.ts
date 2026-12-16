@@ -59,3 +59,15 @@ export function safeOrigin(req: Request): string {
   if (/^https:\/\/[a-z0-9-]+--00174129-49b0-4f98-a19e-c3f69ed4ef17\.lovable\.app$/.test(o)) return o;
   return ALLOWED_ORIGINS[0];
 }
+
+/** True when the caller's session satisfies two-step verification (or the account has none). */
+export async function mfaSatisfied(req: Request): Promise<boolean> {
+  const h = req.headers.get("Authorization");
+  if (!h) return false;
+  const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: h } },
+  });
+  const { data, error } = await client.rpc("mfa_ok");
+  return !error && data === true;
+}

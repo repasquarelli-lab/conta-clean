@@ -373,6 +373,34 @@ export type Database = {
         }
         Relationships: []
       }
+      mfa_trusted_devices: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          session_id: string | null
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          session_id?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          session_id?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           brand_name: string
@@ -545,6 +573,10 @@ export type Database = {
         Args: { _owner: string; _viewer: string }
         Returns: boolean
       }
+      mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mfa_trust_device: { Args: { _token: string }; Returns: undefined }
+      mfa_untrust_device: { Args: { _token?: string }; Returns: undefined }
+      mfa_use_trusted_device: { Args: { _token: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string

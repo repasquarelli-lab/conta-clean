@@ -22,6 +22,20 @@
       "when": 1794874772548,
       "tag": "0002_restrict_has_app_access",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797421490130,
+      "tag": "0003_harden_referrals_shares_mfa",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797421591035,
+      "tag": "0004_lock_trusted_devices_table",
+      "breakpoints": true
     }
   ]
 }

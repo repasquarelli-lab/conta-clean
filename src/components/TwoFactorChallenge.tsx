@@ -48,7 +48,7 @@ export default function TwoFactorChallenge({ onSuccess, onCancel }: Props) {
         code: code.trim(),
       });
       if (error) throw error;
-      if (remember && userId) trustDevice(userId);
+      if (remember && userId) await trustDevice(userId);
       onSuccess();
     } catch (e: any) {
       toast.error('Código inválido. Tente novamente.');

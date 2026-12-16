@@ -1,5 +1,6 @@
 // Manages 2FA backup codes: generate (auth required) and recover (public, validates code → unenrolls all TOTP factors)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { mfaSatisfied } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +46,8 @@ Deno.serve(async (req) => {
       const { data: u, error: ue } = await userClient.auth.getUser();
       if (ue || !u?.user) return json({ error: "Unauthorized" }, 401);
       const userId = u.user.id;
+      // New codes can only be issued by a session that already passed two-step verification
+      if (!(await mfaSatisfied(req))) return json({ error: "Confirme a verificação em duas etapas" }, 403);
 
       // Delete previous codes
       await admin.from("mfa_backup_codes").delete().eq("user_id", userId);
@@ -109,6 +112,9 @@ Deno.serve(async (req) => {
           await (admin.auth.admin as any).mfa.deleteFactor({ userId, id: f.id });
         } catch (_) { /* ignore */ }
       }
+
+      // Remembered devices no longer apply once 2FA is reset
+      await admin.from("mfa_trusted_devices").delete().eq("user_id", userId);
 
       return json({ success: true });
     }

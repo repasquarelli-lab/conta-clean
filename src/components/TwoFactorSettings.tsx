@@ -111,7 +111,7 @@ export default function TwoFactorSettings() {
     try {
       const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
       if (error) throw error;
-      if (userId) untrustDevice(userId);
+      if (userId) await untrustDevice(userId, true);
       toast.success('2FA desativado.');
       await logAuditEvent('mfa_disabled', {});
       setBackupCodes(null);

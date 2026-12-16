@@ -1,0 +1,1 @@
+REVOKE ALL ON public.mfa_trusted_devices FROM anon, authenticated;

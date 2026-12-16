@@ -59,6 +59,7 @@ serve(async (req) => {
       .from("referrals")
       .select("id, reward_applied, referrer_id")
       .eq("referred_id", user.id)
+      .neq("referrer_id", user.id)
       .eq("status", "converted")
       .eq("reward_applied", false)
       .limit(1);

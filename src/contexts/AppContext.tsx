@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { AppState, loadState, saveState, makeDemoData, ensureMonthFixedBills, todayISO } from '@/lib/store';
 import { useAuth } from '@/hooks/useAuth';
 import { useCloudSync } from '@/hooks/useCloudSync';
+import { ensureMfa } from '@/lib/trustedDevices';
 import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 
@@ -30,6 +31,7 @@ interface AppContextType {
   viewingAs: ViewingAs | null;
   setViewingAs: (v: ViewingAs | null) => void;
   isReadOnly: boolean;
+  reloadFromCloud: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -49,6 +51,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const cloudLoadedRef = useRef(false);
   const ownDataRef = useRef<AppState | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // True while the account's data is locked behind two-step verification: nothing was
+  // loaded, so nothing may be saved over it.
+  const mfaPendingRef = useRef(false);
+
+  const loadOwn = useCallback(async (): Promise<AppState | null> => {
+    const uid = auth.user?.id;
+    if (!uid) return null;
+    if (!(await ensureMfa(uid))) { mfaPendingRef.current = true; return null; }
+    const cloudState = await loadFromCloud();
+    if (!cloudState) return null;
+    mfaPendingRef.current = false;
+    const s = ensureMonthFixedBills(cloudState, todayISO().slice(0, 7));
+    setStateRaw(s);
+    saveState(s);
+    ownDataRef.current = s;
+    return s;
+  }, [auth.user?.id, loadFromCloud]);
+
+  const reloadFromCloud = useCallback(async () => { await loadOwn(); }, [loadOwn]);
 
   // When auth state changes, load data from cloud or go to landing
   useEffect(() => {
@@ -56,24 +77,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (auth.user) {
       if (!cloudLoadedRef.current) {
         cloudLoadedRef.current = true;
-        loadFromCloud().then(cloudState => {
-          if (cloudState) {
-            const s = ensureMonthFixedBills(cloudState, todayISO().slice(0, 7));
-            setStateRaw(s);
-            saveState(s);
-            ownDataRef.current = s;
-          }
-          setScreen('app');
-        });
+        loadOwn().then(() => setScreen('app'));
       } else {
         setScreen('app');
       }
     } else {
       cloudLoadedRef.current = false;
+      mfaPendingRef.current = false;
       ownDataRef.current = null;
       setViewingAsState(null);
     }
-  }, [auth.user, auth.loading, loadFromCloud]);
+  }, [auth.user, auth.loading, loadOwn]);
 
   const setViewingAs = useCallback((v: ViewingAs | null) => {
     if (v) {
@@ -103,7 +117,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ownDataRef.current = s;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     if (auth.user) {
-      saveTimerRef.current = setTimeout(() => saveToCloud(s), 1500);
+      saveTimerRef.current = setTimeout(() => { if (!mfaPendingRef.current) saveToCloud(s); }, 1500);
     }
   }, [auth.user, saveToCloud, isReadOnly]);
 
@@ -118,7 +132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ownDataRef.current = next;
       if (auth.user) {
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => saveToCloud(next), 1500);
+        saveTimerRef.current = setTimeout(() => { if (!mfaPendingRef.current) saveToCloud(next); }, 1500);
       }
       return next;
     });
@@ -148,7 +162,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       onAuthSuccess: auth,
       isAuthenticated: !!auth.user,
       logout,
-      viewingAs, setViewingAs, isReadOnly,
+      viewingAs, setViewingAs, isReadOnly, reloadFromCloud,
     }}>
       {children}
     </AppContext.Provider>

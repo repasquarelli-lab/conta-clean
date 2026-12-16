@@ -8,12 +8,11 @@ import TwoFactorChallenge from '@/components/TwoFactorChallenge';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useReferral } from '@/hooks/useReferral';
 import { useDataExport } from '@/hooks/useDataExport';
-import { supabase } from '@/integrations/supabase/client';
-import { isDeviceTrusted } from '@/lib/trustedDevices';
+import { ensureMfa } from '@/lib/trustedDevices';
 import CheckoutRecoveryOffer from '@/components/CheckoutRecoveryOffer';
 
 function ScreenRouter() {
-  const { screen, onAuthSuccess, logout } = useApp();
+  const { screen, onAuthSuccess, logout, reloadFromCloud } = useApp();
   const { hasAccess, loading: subLoading, openCheckout, dataRetentionDaysLeft, recoveryOffer, dismissRecoveryOffer, checkoutLoading, trialActive } = useSubscription(onAuthSuccess.user);
   const { referralCode } = useReferral(onAuthSuccess.user);
   const { exportCSV, exportPDF, exporting } = useDataExport(onAuthSuccess.user?.id);
@@ -24,15 +23,9 @@ function ScreenRouter() {
     if (!onAuthSuccess.user) { setMfaState('checking'); return; }
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const ok = await ensureMfa(onAuthSuccess.user!.id);
       if (cancelled) return;
-      if (error) { setMfaState('ok'); return; }
-      if (data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2') {
-        if (isDeviceTrusted(onAuthSuccess.user!.id)) { setMfaState('ok'); return; }
-        setMfaState('required');
-      } else {
-        setMfaState('ok');
-      }
+      setMfaState(ok ? 'ok' : 'required');
     })();
     return () => { cancelled = true; };
   }, [onAuthSuccess.user?.id]);
@@ -41,7 +34,7 @@ function ScreenRouter() {
   if (screen === 'auth') return <Auth />;
 
   if (mfaState === 'required') {
-    return <TwoFactorChallenge onSuccess={() => setMfaState('ok')} onCancel={logout} />;
+    return <TwoFactorChallenge onSuccess={async () => { await reloadFromCloud(); setMfaState('ok'); }} onCancel={logout} />;
   }
 
   // User is authenticated — check subscription/trial

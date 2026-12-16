@@ -133,6 +133,7 @@ serve(async (req) => {
             .from("referrals")
             .update({ reward_applied: true })
             .eq("referred_id", user.id)
+            .neq("referrer_id", user.id)
             .eq("status", "converted")
             .eq("reward_applied", false)
             .select("id, referrer_id");
